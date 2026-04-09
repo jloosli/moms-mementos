@@ -92,7 +92,7 @@ export default function AdminPage() {
       const syncAirtable = httpsCallable<
         Record<string, never>,
         { synced: number; errors: number; total: number }
-      >(functions, "syncAirtable");
+      >(functions, "syncAirtable", { timeout: 300000 });
       const result = await syncAirtable({});
       setSyncResult(
         `Synced ${result.data.synced} of ${result.data.total} items` +

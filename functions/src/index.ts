@@ -2,8 +2,10 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 const app = initializeApp();
 const db = getFirestore(app, "default");
+const bucket = getStorage(app).bucket("moms-mementos.firebasestorage.app");
 
 const airtablePat = defineSecret("AIRTABLE_PAT");
 
@@ -28,6 +30,35 @@ interface AirtableRecord {
     "Category (Select)"?: string;
     "Location (Select)"?: string;
   };
+}
+
+async function uploadImageToStorage(
+  pic: AirtablePicture,
+  recordId: string
+): Promise<string> {
+  const imageUrl = pic.thumbnails?.large?.url || pic.url;
+  const storagePath = `items/${recordId}/${pic.id}_${pic.filename}`;
+  const file = bucket.file(storagePath);
+
+  const [exists] = await file.exists();
+  if (exists) {
+    return `https://storage.googleapis.com/${bucket.name}/${storagePath}`;
+  }
+
+  const response = await fetch(imageUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to download image: ${response.status}`);
+  }
+  const arrayBuffer = await response.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  await file.save(buffer, {
+    metadata: { contentType: pic.type || "image/jpeg" },
+  });
+
+  await file.makePublic();
+
+  return `https://storage.googleapis.com/${bucket.name}/${storagePath}`;
 }
 
 async function fetchAllRecords(pat: string): Promise<AirtableRecord[]> {
@@ -60,8 +91,8 @@ async function fetchAllRecords(pat: string): Promise<AirtableRecord[]> {
 export const syncAirtable = onCall(
   {
     secrets: [airtablePat],
-    timeoutSeconds: 120,
-    memory: "256MiB",
+    timeoutSeconds: 300,
+    memory: "512MiB",
   },
   async (request) => {
     // Verify the caller is an admin
@@ -102,9 +133,16 @@ export const syncAirtable = onCall(
         const location = record.fields["Location (Select)"] || "";
         const pictures = record.fields["Item Picture"] || [];
 
-        const imageUrls = pictures.map(
-          (pic) => pic.thumbnails?.large?.url || pic.url
-        );
+        const imageUrls: string[] = [];
+        for (const pic of pictures) {
+          try {
+            const url = await uploadImageToStorage(pic, record.id);
+            imageUrls.push(url);
+          } catch (err) {
+            console.warn(`Failed to upload image ${pic.id} for record ${record.id}:`, err);
+            imageUrls.push(pic.thumbnails?.large?.url || pic.url);
+          }
+        }
         const imageUrl = imageUrls[0] || "";
 
         const docRef = db.collection("items").doc(record.id);
