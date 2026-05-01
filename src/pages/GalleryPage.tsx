@@ -113,10 +113,20 @@ export default function GalleryPage() {
   }, [items, search, categoryFilter, locationFilter, sortBy, showMyInterests, interestedItemIds]);
 
   async function toggleInterest(itemId: string) {
-    const existing = interests.find((i) => i.itemId === itemId);
-    if (existing) {
-      await deleteDoc(doc(db, "interests", existing.id));
-      setInterests((prev) => prev.filter((i) => i.id !== existing.id));
+    const existingSnap = await getDocs(
+      query(
+        collection(db, "interests"),
+        where("userId", "==", user!.uid),
+        where("itemId", "==", itemId)
+      )
+    );
+
+    if (!existingSnap.empty) {
+      const deletePromises = existingSnap.docs.map((d) =>
+        deleteDoc(doc(db, "interests", d.id))
+      );
+      await Promise.all(deletePromises);
+      setInterests((prev) => prev.filter((i) => i.itemId !== itemId));
     } else {
       const docRef = await addDoc(collection(db, "interests"), {
         userId: user!.uid,
