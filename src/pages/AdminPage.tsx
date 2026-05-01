@@ -112,10 +112,11 @@ export default function AdminPage() {
   }
 
   function exportCsv() {
-    const rows = [["Item Title", "Category", "Location", "Interested Users", "Count"]];
+    const rows = [["Item ID", "Item Title", "Category", "Location", "Interested Users", "Count"]];
     for (const item of filteredItems) {
       const users = interestsByItem[item.id] || [];
       rows.push([
+        item.id,
         item.title,
         item.category || "",
         item.location || "",
@@ -219,6 +220,9 @@ export default function AdminPage() {
               <thead className="bg-gray-50 border-b">
                 <tr>
                   <th className="px-4 py-3 font-medium text-gray-700">
+                    Item ID
+                  </th>
+                  <th className="px-4 py-3 font-medium text-gray-700">
                     Item
                   </th>
                   <th className="px-4 py-3 font-medium text-gray-700">
@@ -240,6 +244,9 @@ export default function AdminPage() {
                   const users = interestsByItem[item.id] || [];
                   return (
                     <tr key={item.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 font-mono text-xs text-gray-500">
+                        {item.id}
+                      </td>
                       <td className="px-4 py-3 font-medium text-gray-900">
                         {item.title}
                       </td>
