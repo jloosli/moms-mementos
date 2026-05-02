@@ -83,7 +83,7 @@ export default function GalleryPage() {
     let result = items;
     if (search) {
       const q = search.toLowerCase();
-      result = result.filter((i) => i.title.toLowerCase().includes(q));
+      result = result.filter((i) => i.title.toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
     }
     if (categoryFilter) {
       result = result.filter((i) => i.category === categoryFilter);
@@ -167,7 +167,7 @@ export default function GalleryPage() {
         <div className="flex flex-wrap gap-3 mb-6 items-center">
           <input
             type="text"
-            placeholder="Search items..."
+            placeholder="Search by title or ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm flex-1 min-w-[200px] focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"

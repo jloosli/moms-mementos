@@ -70,7 +70,8 @@ export default function AdminPage() {
     const matchesCategory = !filterCategory || item.category === filterCategory;
     const matchesSearch =
       !searchQuery ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase());
+      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.id.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
@@ -168,7 +169,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap gap-3 mb-4 items-center">
           <input
             type="text"
-            placeholder="Search items..."
+            placeholder="Search by title or ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm flex-1 min-w-[200px] focus:outline-none focus:ring-2 focus:ring-purple-500"
