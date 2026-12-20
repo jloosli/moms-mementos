@@ -1,14 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useAuth } from "../contexts/AuthContext";
-import type { MyEstate, Role } from "../lib/estates";
-import { db } from "../lib/firebase";
-import { createInvite, revokeInvite } from "../lib/inviteData";
-import { inviteEmailError, inviteMessage, mailtoHref, normalizeEmail } from "../lib/invites";
-import { changeMemberRole, removeMember } from "../lib/memberCalls";
-import { useMembersAndInvites } from "../lib/memberHooks";
-import { useFamilyGroups } from "../lib/estateHooks";
-import { setMemberFamilyGroup } from "../lib/familyGroups";
-import FamilyGroupsManager from "./FamilyGroupsManager";
+import { useAuth } from "../../contexts/AuthContext";
+import type { Role } from "../../lib/estates";
+import { db } from "../../lib/firebase";
+import { createInvite, revokeInvite } from "../../lib/inviteData";
+import { inviteEmailError, inviteMessage, mailtoHref, normalizeEmail } from "../../lib/invites";
+import { changeMemberRole, removeMember } from "../../lib/memberCalls";
+import { setMemberFamilyGroup } from "../../lib/familyGroups";
+import FamilyGroupsManager from "../../components/FamilyGroupsManager";
 import {
   MEMBER_SORTS,
   inviteConflict,
@@ -18,24 +16,26 @@ import {
   visibleRows,
   type MemberRow,
   type MemberSort,
-} from "../lib/members";
-import { byName } from "../lib/names";
+} from "../../lib/members";
+import { byName } from "../../lib/names";
+import { useAdminData } from "./adminContext";
 
 const ROLE_LABEL: Record<Role, string> = { member: "Member", estateAdmin: "Estate Admin" };
 
 /**
- * Members area of the Estate admin page: one sortable, searchable list of
- * Members and pending Invites; invite, revoke, change role, remove, and copy
- * Member emails. Members never see this list (rules allow Estate Admins only).
+ * /e/:slug/admin/members — one sortable, searchable list of Members and
+ * pending Invites (invite, revoke, change role, remove, copy Member emails)
+ * and the Family Groups. Members never see this list (rules allow Estate
+ * Admins only). The Members and Invites come live from AdminLayout.
  */
-export default function MembersArea({ estate }: { estate: MyEstate }) {
+export default function MembersArea() {
   const { user } = useAuth();
-  const { members, invites, interestCounts, loading, error } = useMembersAndInvites(estate.id);
+  const { estate, groups, people } = useAdminData();
+  const { members, invites, interestCounts, loading, error } = people;
   const rows = useMemo(() => membersAndInvites(members, invites, interestCounts), [members, invites, interestCounts]);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<MemberSort>("name");
   const shown = useMemo(() => visibleRows(rows, { search, sort }), [rows, search, sort]);
-  const groups = useFamilyGroups(estate.id);
   const groupOptions = useMemo(() => byName(groups), [groups]);
   const [pendingUid, setPendingUid] = useState<string | null>(null);
   const [emailsCopied, setEmailsCopied] = useState(false);
@@ -148,7 +148,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
 
   return (
     <section className="mb-10">
-      <h3 className="text-xl font-bold text-gray-900 mb-3">Members</h3>
+      <h2 className="text-2xl font-bold text-gray-900 mb-4">Members</h2>
 
       <form onSubmit={onInvite} className="flex flex-wrap gap-3 items-center mb-3">
         <label htmlFor="invite-email" className="sr-only">

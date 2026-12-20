@@ -5,6 +5,13 @@ import {
   distributionRows,
   familyGroupFilterOptions,
   filterDistributionRows,
+  distributionChips,
+  NO_INTEREST,
+  NO_FAMILY_GROUP,
+  chipRows,
+  alsoWantedBy,
+  distributionStatusText,
+  interestedNames,
 } from './distributionTable'
 
 const groups = { smith: 'Smith', jones: 'Jones' }
@@ -111,5 +118,62 @@ describe('distributionCsv', () => {
       const csv = distributionCsv([{ ...row, item: { ...row.item, title } }], lists, {})
       expect(csv).toContain(`,"'${title}",`)
     }
+  })
+})
+
+describe('distributionChips (phones)', () => {
+  it('one chip per Family Group by name, then No Family Group and No Interest', () => {
+    expect(distributionChips(groups)).toEqual([
+      { kind: 'familyGroup', id: 'jones', name: 'Jones' },
+      { kind: 'familyGroup', id: 'smith', name: 'Smith' },
+      { kind: 'noFamilyGroup', id: NO_FAMILY_GROUP, name: 'No Family Group' },
+      { kind: 'noInterest', id: NO_INTEREST, name: 'No Interest' },
+    ])
+  })
+})
+
+describe('chipRows (phones)', () => {
+  const numbers = (chip: string, status: '' | 'undecided' | 'given' | 'notGiven' = '', pinned?: Set<string>) =>
+    chipRows(rows, chip, status, pinned).map((r) => r.item.number)
+  it("a Family Group's chip lists the Items its Members want (not what it only received)", () => {
+    expect(numbers('smith')).toEqual([1])
+    expect(numbers('jones')).toEqual([2])
+  })
+  it('No Family Group lists Items wanted by Members in no Family Group; No Interest lists Items nobody wants', () => {
+    expect(numbers(NO_FAMILY_GROUP)).toEqual([1, 4])
+    expect(numbers(NO_INTEREST)).toEqual([3])
+  })
+  it('applies the Status filter, keeping pinned (just-edited) Items visible', () => {
+    expect(numbers(NO_FAMILY_GROUP, 'notGiven')).toEqual([4])
+    expect(numbers(NO_FAMILY_GROUP, 'undecided')).toEqual([1])
+    expect(numbers(NO_FAMILY_GROUP, 'undecided', new Set(['d']))).toEqual([1, 4])
+    // Pinning never pulls in an Item from another chip.
+    expect(numbers('smith', 'undecided', new Set(['b']))).toEqual([1])
+  })
+})
+
+describe('interestedNames', () => {
+  it("names a Family Group's interested Members, falling back to their email", () => {
+    expect(interestedNames(rows[0], 'smith')).toEqual(['ANN', 'bo@example.com'])
+    expect(interestedNames(rows[0], NO_FAMILY_GROUP)).toEqual(['DEE'])
+    expect(interestedNames(rows[0], 'jones')).toEqual([])
+  })
+})
+
+describe('alsoWantedBy (phones)', () => {
+  it('names the other Family Groups that want the Item, by name', () => {
+    const both = distributionRows([item('x', 9, 'Vase')], [interest('ann', 'x'), interest('cy', 'x'), interest('dee', 'x')], memberGroups, groups)[0]
+    expect(alsoWantedBy(both, 'smith', groups)).toEqual(['Jones'])
+    expect(alsoWantedBy(both, NO_FAMILY_GROUP, groups)).toEqual(['Jones', 'Smith'])
+    expect(alsoWantedBy(rows[0], 'smith', groups)).toEqual([])
+  })
+})
+
+describe('distributionStatusText', () => {
+  it('Undecided, Not given, Given: <group>, or Shared: <groups>', () => {
+    expect(distributionStatusText({ status: 'undecided', recipientFamilyGroupIds: [] }, groups)).toBe('Undecided')
+    expect(distributionStatusText({ status: 'notGiven', recipientFamilyGroupIds: [] }, groups)).toBe('Not given')
+    expect(distributionStatusText({ status: 'given', recipientFamilyGroupIds: ['jones'] }, groups)).toBe('Given: Jones')
+    expect(distributionStatusText({ status: 'given', recipientFamilyGroupIds: ['smith', 'jones'] }, groups)).toBe('Shared: Jones, Smith')
   })
 })

@@ -9,7 +9,12 @@ import LandingPage from "./pages/LandingPage";
 import EstatePickerPage from "./pages/EstatePickerPage";
 import EstateLayout from "./pages/EstateLayout";
 import GalleryPage from "./pages/GalleryPage";
-import AdminPage from "./pages/AdminPage";
+import AdminLayout, { AdminLanding } from "./pages/admin/AdminLayout";
+import ItemsArea from "./pages/admin/ItemsArea";
+import MembersArea from "./pages/admin/MembersArea";
+import DistributionArea from "./pages/admin/DistributionArea";
+import SettingsArea from "./pages/admin/SettingsArea";
+import AddItemPage from "./pages/admin/AddItemPage";
 
 /** Signed-out visitors go to sign-in, remembering the deep link. */
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -75,7 +80,15 @@ export default function App() {
               }
             >
               <Route index element={<GalleryPage />} />
-              <Route path="admin" element={<AdminPage />} />
+              <Route path="admin" element={<AdminLayout />}>
+                <Route index element={<AdminLanding />} />
+                <Route path="items" element={<ItemsArea />} />
+                <Route path="items/new" element={<AddItemPage />} />
+                <Route path="members" element={<MembersArea />} />
+                <Route path="distribution" element={<DistributionArea />} />
+                <Route path="settings" element={<SettingsArea />} />
+                <Route path="*" element={<AdminLanding />} />
+              </Route>
             </Route>
             <Route path="/admin" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />

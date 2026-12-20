@@ -7,11 +7,18 @@ interface ModalProps {
   onClose: () => void;
   /** While true (e.g. saving), the dialog can't be closed from outside the form. */
   busy?: boolean;
-  /** Where the panel sits: at the top (long forms), or centred from sm up. */
-  align?: "top" | "center";
+  /** Where the panel sits: at the top (long forms), centred from sm up, or a bottom sheet. */
+  align?: "top" | "center" | "bottom";
   panelClassName: string;
   children: ReactNode;
 }
+
+/** Per alignment: the dialog's padding and how the panel sits in it. */
+const ALIGN_CLASSES: Record<NonNullable<ModalProps["align"]>, { dialog: string; panel: string }> = {
+  top: { dialog: "p-4", panel: "items-start" },
+  center: { dialog: "p-4", panel: "items-start sm:items-center" },
+  bottom: { dialog: "p-0", panel: "items-end" },
+};
 
 /**
  * A modal dialog on the native <dialog>: showModal() traps focus, makes the
@@ -51,9 +58,9 @@ export default function Modal({ labelledBy, onClose, busy = false, align = "cent
         e.preventDefault();
         if (!busy) onClose();
       }}
-      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent p-4 backdrop:bg-black/40"
+      className={`fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent backdrop:bg-black/40 ${ALIGN_CLASSES[align].dialog}`}
     >
-      <div className={`flex min-h-full justify-center items-start ${align === "center" ? "sm:items-center" : ""}`}>
+      <div className={`flex min-h-full justify-center ${ALIGN_CLASSES[align].panel}`}>
         <div className={panelClassName}>{children}</div>
       </div>
     </dialog>
