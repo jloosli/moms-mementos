@@ -69,13 +69,13 @@ export default function ItemsArea() {
       ) : (
         <>
         {/* Phones (below md, matching the tab bar): one line per Item, no sideways scrolling. */}
-        <ul className="md:hidden bg-white rounded-lg border divide-y">
+        <ul className="md:hidden bg-white rounded-lg border divide-y overflow-hidden">
           {filteredItems.map((item) => (
             <li key={item.id}>
               <button
                 onClick={() => setEditing(item)}
                 aria-label={`Edit ${item.title}`}
-                className="w-full px-3 py-3 flex items-center gap-2 text-sm text-left cursor-pointer hover:bg-gray-50"
+                className="w-full px-3 py-3 flex items-center gap-2 text-sm text-left cursor-pointer hover:bg-gray-50 focus-visible:-outline-offset-2"
               >
                 <span className="font-mono text-xs text-gray-500 shrink-0">{item.number}</span>
                 <span className="flex-1 min-w-0 truncate font-medium text-gray-900">{item.title}</span>
