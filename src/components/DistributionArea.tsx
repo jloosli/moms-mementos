@@ -12,21 +12,24 @@ import {
   distributionRows,
   familyGroupFilterOptions,
   filterDistributionRows,
-  recipientNames,
+  distributionStatusText,
   type DistributionFilter,
   type DistributionRow,
 } from "../lib/distributionTable";
 import type { EstateLists, GalleryItem } from "../lib/gallery";
 import { useMembersAndInvites } from "../lib/memberHooks";
 import { byName, type NamesById } from "../lib/names";
+import DistributionPhone from "./DistributionPhone";
 
 const selectClass = "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white";
 const names = (interests: InterestRecord[] | undefined) => (interests ?? []).map((i) => i.displayName || i.email);
 
 /**
- * Distribution in its admin area: one table of Items, a column per
+ * Distribution in its admin area. Desktop: one table of Items, a column per
  * Family Group listing its interested Members (plus No Family Group), with
- * Recipients ticked inline or the Item marked Not given. Also the CSV export.
+ * Recipients ticked inline or the Item marked Not given, and the CSV export.
+ * Phones (below md): DistributionPhone, one Family Group at a time. Both share
+ * the Status filter, pinned Items and writes.
  */
 export default function DistributionArea({
   estate,
@@ -98,7 +101,21 @@ export default function DistributionArea({
         <p className="text-sm text-gray-500">Loading Members...</p>
       ) : (
         <>
+        <div className="md:hidden">
+          <DistributionPhone
+            rows={rows}
+            groups={groups}
+            status={filter.status}
+            onStatusChange={(status) => update({ status })}
+            onChipChange={() => setPinned(new Set())}
+            pinned={pinned}
+            pendingId={pendingId}
+            tick={tick}
+            record={record}
+          />
+        </div>
 
+        <div className="hidden md:block">
         <div className="flex flex-wrap gap-3 mb-4 items-center">
           <select aria-label="Category" value={filter.categoryId} onChange={(e) => update({ categoryId: e.target.value })} className={selectClass}>
             <option value="">All Categories</option>
@@ -197,9 +214,7 @@ export default function DistributionArea({
                     <td className="px-3 py-3 text-gray-600">{names(row.interestedByGroup.get(NO_FAMILY_GROUP)).join(", ")}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
                       <div className="text-gray-800 mb-1">
-                        {d.status === "given"
-                          ? `${d.recipientFamilyGroupIds.length > 1 ? "Shared" : "Given"}: ${recipientNames(d, groups).join(", ")}`
-                          : STATUS_LABEL[d.status]}
+                        {distributionStatusText(d, groups)}
                       </div>
                       <div className="flex gap-2 text-xs">
                         {d.status !== "notGiven" && (
@@ -219,6 +234,7 @@ export default function DistributionArea({
               })}
             </tbody>
           </table>
+        </div>
         </div>
         </>
       )}

@@ -7,8 +7,8 @@ interface ModalProps {
   onClose: () => void;
   /** While true (e.g. saving), the dialog can't be closed from outside the form. */
   busy?: boolean;
-  /** Where the panel sits: at the top (long forms), or centred from sm up. */
-  align?: "top" | "center";
+  /** Where the panel sits: at the top (long forms), centred from sm up, or a bottom sheet. */
+  align?: "top" | "center" | "bottom";
   panelClassName: string;
   children: ReactNode;
 }
@@ -51,9 +51,15 @@ export default function Modal({ labelledBy, onClose, busy = false, align = "cent
         e.preventDefault();
         if (!busy) onClose();
       }}
-      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent p-4 backdrop:bg-black/40"
+      className={`fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent backdrop:bg-black/40 ${
+        align === "bottom" ? "p-0" : "p-4"
+      }`}
     >
-      <div className={`flex min-h-full justify-center items-start ${align === "center" ? "sm:items-center" : ""}`}>
+      <div
+        className={`flex min-h-full justify-center ${
+          align === "bottom" ? "items-end" : align === "center" ? "items-start sm:items-center" : "items-start"
+        }`}
+      >
         <div className={panelClassName}>{children}</div>
       </div>
     </dialog>
