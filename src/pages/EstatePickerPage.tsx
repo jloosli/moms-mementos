@@ -5,9 +5,9 @@ import { ErrorScreen, LoadingScreen, NoEstatesScreen } from "../components/Scree
 
 /** /estates — every Estate the person is a Member of. */
 export default function EstatePickerPage() {
-  const { estates, loading, error } = useMyEstates();
+  const { estates, loading, error, refresh } = useMyEstates();
   if (loading) return <LoadingScreen />;
-  if (error) return <ErrorScreen message={error} />;
+  if (error) return <ErrorScreen message={error} onRetry={refresh} />;
   if (estates.length === 0) return <NoEstatesScreen />;
 
   return (

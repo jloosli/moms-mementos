@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -52,10 +52,28 @@ export function NoEstatesScreen() {
   );
 }
 
-export function ErrorScreen({ message }: { message: string }) {
+export function ErrorScreen({ message, onRetry }: { message: string; onRetry?: () => Promise<void> }) {
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    setRetrying(true);
+    try {
+      await onRetry?.();
+    } finally {
+      setRetrying(false);
+    }
+  }
   return (
     <MessageScreen title="Something went wrong">
       <p className="text-gray-600 text-sm">{message}</p>
+      {onRetry && (
+        <button
+          onClick={retry}
+          disabled={retrying}
+          className="mt-4 px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {retrying ? "Retrying..." : "Retry"}
+        </button>
+      )}
     </MessageScreen>
   );
 }

@@ -6,9 +6,9 @@ import { ErrorScreen, LoadingScreen, NoEstatesScreen } from "../components/Scree
 
 /** `/` after sign-in: no Estates, the only one, the last-used one, or the picker. */
 export default function LandingPage() {
-  const { estates, loading, error } = useMyEstates();
+  const { estates, loading, error, refresh } = useMyEstates();
   if (loading) return <LoadingScreen />;
-  if (error) return <ErrorScreen message={error} />;
+  if (error) return <ErrorScreen message={error} onRetry={refresh} />;
 
   const landing = chooseLanding(estates, getLastEstateSlug());
   switch (landing.kind) {

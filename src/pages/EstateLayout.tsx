@@ -24,12 +24,12 @@ export function useCurrentEstate(): MyEstate {
  */
 export default function EstateLayout() {
   const { slug = "" } = useParams();
-  const { estates, loading, error } = useMyEstates();
+  const { estates, loading, error, refresh } = useMyEstates();
   const { user } = useAuth();
   const resolved = resolveEstate(estates, slug);
 
   if (loading) return <LoadingScreen />;
-  if (error) return <ErrorScreen message={error} />;
+  if (error) return <ErrorScreen message={error} onRetry={refresh} />;
   if (!resolved) return <NoAccessScreen />;
   return <LiveEstate key={resolved.id} estate={resolved} uid={user?.uid ?? ""} />;
 }
