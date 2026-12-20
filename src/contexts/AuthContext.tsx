@@ -6,18 +6,11 @@ import {
   type ReactNode,
 } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, googleProvider } from "../lib/firebase";
-
-interface UserProfile {
-  email: string;
-  displayName: string;
-  isAdmin: boolean;
-}
 
 interface AuthContextType {
   user: User | null;
-  userProfile: UserProfile | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
@@ -32,37 +25,24 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setLoading(false);
       if (firebaseUser) {
-        const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
-        if (userDoc.exists()) {
-          setUserProfile(userDoc.data() as UserProfile);
-          await setDoc(
-            doc(db, "users", firebaseUser.uid),
-            { lastLogin: serverTimestamp() },
-            { merge: true }
-          );
-        } else {
-          const profile: UserProfile = {
+        // users/{uid} is a profile only; roles live on Estate member records.
+        setDoc(
+          doc(db, "users", firebaseUser.uid),
+          {
             email: firebaseUser.email || "",
             displayName: firebaseUser.displayName || "",
-            isAdmin: false,
-          };
-          await setDoc(doc(db, "users", firebaseUser.uid), {
-            ...profile,
             lastLogin: serverTimestamp(),
-          });
-          setUserProfile(profile);
-        }
-      } else {
-        setUserProfile(null);
+          },
+          { merge: true }
+        ).catch((err) => console.warn("Could not update profile", err));
       }
-      setLoading(false);
     });
     return unsubscribe;
   }, []);
@@ -76,9 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user, userProfile, loading, signInWithGoogle, logout }}
-    >
+    <AuthContext.Provider value={{ user, loading, signInWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );

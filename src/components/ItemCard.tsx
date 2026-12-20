@@ -1,15 +1,12 @@
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
+import type { GalleryItem } from "../lib/gallery";
 
 interface ItemCardProps {
-  item: {
-    id: string;
-    title: string;
-    imageUrl: string;
-    imageUrls?: string[];
-    category: string;
-    location: string;
-  };
+  item: GalleryItem;
+  categoryName: string;
+  locationName: string;
   isInterested: boolean;
+  interestsOpen: boolean;
   onToggleInterest: (itemId: string) => void;
 }
 
@@ -26,11 +23,14 @@ const categoryColors: Record<string, string> = {
 
 export default function ItemCard({
   item,
+  categoryName,
+  locationName,
   isInterested,
+  interestsOpen,
   onToggleInterest,
 }: ItemCardProps) {
-  const colorClass = categoryColors[item.category] || categoryColors.Other;
-  const images = item.imageUrls?.length ? item.imageUrls : item.imageUrl ? [item.imageUrl] : [];
+  const colorClass = categoryColors[categoryName] || categoryColors.Other;
+  const images = item.photos.map((p) => p.url);
   const hasMultiple = images.length > 1;
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -101,25 +101,28 @@ export default function ItemCard({
       </div>
       <div className="p-3 flex-1 flex flex-col">
         <h3 className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
+          <span className="text-gray-500 font-normal mr-1">#{item.number}</span>
           {item.title}
         </h3>
         <div className="flex flex-wrap gap-1.5 mb-3">
-          {item.category && (
+          {categoryName && (
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-medium ${colorClass}`}
             >
-              {item.category}
+              {categoryName}
             </span>
           )}
-          {item.location && (
+          {locationName && (
             <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-sky-100 text-sky-800">
-              {item.location}
+              {locationName}
             </span>
           )}
         </div>
         <button
           onClick={() => onToggleInterest(item.id)}
-          className={`mt-auto w-full flex items-center justify-center gap-2 py-2 rounded-lg border text-sm font-medium transition-all cursor-pointer ${
+          disabled={!interestsOpen}
+          aria-pressed={isInterested}
+          className={`mt-auto w-full flex items-center justify-center gap-2 py-2 rounded-lg border text-sm font-medium transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
             isInterested
               ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
               : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
@@ -138,7 +141,7 @@ export default function ItemCard({
               d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"
             />
           </svg>
-          {isInterested ? "I'm interested" : "I'm interested"}
+          I'm interested
         </button>
       </div>
     </div>
