@@ -6,6 +6,7 @@ import Header from "../components/Header";
 import ItemForm from "../components/ItemForm";
 import ListsManager from "../components/ListsManager";
 import EstateSettingsForm from "../components/EstateSettingsForm";
+import MembersArea from "../components/MembersArea";
 import { useCurrentEstate } from "./EstateLayout";
 import { useEstateItems, useEstateLists } from "../lib/estateHooks";
 import { matchesSearch, type GalleryItem } from "../lib/gallery";
@@ -88,6 +89,8 @@ function AdminDashboard() {
       <Header estate={estate} />
       <main className="max-w-7xl mx-auto px-4 py-6">
         <EstateSettingsForm estate={estate} />
+
+        <MembersArea estate={estate} />
 
         <h2 className="text-2xl font-bold text-gray-900 mb-4">
           {estate.name} — Items

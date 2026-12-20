@@ -6,7 +6,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { db } from "../lib/firebase";
+import { httpsCallable } from "firebase/functions";
+import { db, functions } from "../lib/firebase";
 import { fetchMyEstates } from "../lib/estateData";
 import type { MyEstate } from "../lib/estates";
 import { useAuth } from "./AuthContext";
@@ -38,6 +39,10 @@ export function MyEstatesProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (uid: string) => {
     try {
+      // Invites must become member records before any slug is resolved.
+      await httpsCallable(functions, "acceptInvites")().catch((err) =>
+        console.warn("Could not accept Invites", err),
+      );
       const mine = await fetchMyEstates(db, uid);
       setEstates(mine);
       setError(null);

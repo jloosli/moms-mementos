@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { MyEstatesProvider } from "./contexts/MyEstatesContext";
@@ -26,9 +26,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function PublicRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   if (loading) return <LoadingScreen />;
   if (user) {
-    const from = (location.state as { from?: string } | null)?.from;
+    // An emailed sign-in link carries the deep link as ?from=.
+    const from = (location.state as { from?: string } | null)?.from ?? searchParams.get("from");
     return <Navigate to={safeReturnPath(from)} replace />;
   }
   return <>{children}</>;
