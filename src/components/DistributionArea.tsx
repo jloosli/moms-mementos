@@ -24,7 +24,7 @@ const selectClass = "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-whit
 const names = (interests: InterestRecord[] | undefined) => (interests ?? []).map((i) => i.displayName || i.email);
 
 /**
- * Distribution on the Estate admin page: one table of Items, a column per
+ * Distribution in its admin area: one table of Items, a column per
  * Family Group listing its interested Members (plus No Family Group), with
  * Recipients ticked inline or the Item marked Not given. Also the CSV export.
  */
@@ -90,13 +90,7 @@ export default function DistributionArea({
   }
 
   return (
-    <section className="mt-10">
-      <h3 className="text-xl font-bold text-gray-900 mb-3">Distribution</h3>
-      {estate.interestsOpen && (
-        <div className="mb-4 px-4 py-2 rounded-lg text-sm bg-amber-50 text-amber-900 border border-amber-200">
-          Interests are still open, so Members can still add or remove them. You can record Distribution anyway.
-        </div>
-      )}
+    <section>
       {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
       {membersError ? (
         <p className="text-sm text-red-600">Could not load the Members, so Distribution can't be shown: {membersError}</p>

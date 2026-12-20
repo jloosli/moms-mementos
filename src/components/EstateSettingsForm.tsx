@@ -8,7 +8,7 @@ import type { MyEstate } from "../lib/estates";
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500";
 
-/** Settings on the Estate admin page: name, welcome note, and the Interests switch. */
+/** Estate name and welcome note, in the Settings area. The Interests switch lives in Distribution. */
 export default function EstateSettingsForm({ estate }: { estate: MyEstate }) {
   const { refresh } = useMyEstates();
   const current: EstateSettings = {
@@ -50,41 +50,9 @@ export default function EstateSettingsForm({ estate }: { estate: MyEstate }) {
     save(result.patch, "Settings saved.");
   }
 
-  function toggleInterests() {
-    const open = !estate.interestsOpen;
-    save({ interestsOpen: open }, open ? "Interests are open." : "Interests are closed.");
-  }
-
   return (
     <section className="bg-white rounded-lg border p-4 mb-6">
       <h3 className="text-lg font-semibold text-gray-900 mb-3">Settings</h3>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 p-3 rounded-lg bg-gray-50 border">
-        <div>
-          <div className="text-sm font-medium text-gray-900">
-            Interests are {estate.interestsOpen ? "open" : "closed"}
-          </div>
-          <div className="text-xs text-gray-500">
-            {estate.interestsOpen
-              ? "Members can add and remove Interests."
-              : "Members can't add or remove Interests. You can still edit Items."}
-          </div>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={estate.interestsOpen}
-          onClick={toggleInterests}
-          disabled={saving}
-          className={`px-4 py-2 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-60 ${
-            estate.interestsOpen
-              ? "bg-amber-600 text-white hover:bg-amber-700"
-              : "bg-green-700 text-white hover:bg-green-800"
-          }`}
-        >
-          {estate.interestsOpen ? "Close Interests" : "Open Interests"}
-        </button>
-      </div>
 
       <form onSubmit={submit} className="space-y-3">
         <label className="block">
