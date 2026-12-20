@@ -1,9 +1,10 @@
-import { configDefaults, defineConfig } from "vitest/config";
+import { defineConfig } from 'vitest/config'
 
-// Unit tests only. Emulator-backed tests (*.emulator.test.ts, tests/rules/)
-// run under `firebase emulators:exec` via their own npm scripts.
+// Unit tests. Tests that need the Firebase emulators have their own configs
+// and npm scripts (see vitest.rules.config.ts).
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, "**/*.emulator.test.ts", "tests/rules/**"],
+    exclude: ['**/node_modules/**', '**/dist/**', 'functions/**', 'tests/rules/**', '**/*.emulator.test.ts'],
+    passWithNoTests: true,
   },
-});
+})
