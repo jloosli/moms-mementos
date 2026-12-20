@@ -11,18 +11,29 @@ export interface MemberRecord {
 
 /** One row of the Members area: a Member or a pending Invite. */
 export type MemberRow =
-  | { kind: "member"; key: string; label: string; email: string; role: Role }
+  | { kind: "member"; key: string; uid: string; label: string; email: string; role: Role; interestCount: number }
   | { kind: "invite"; key: string; label: string; email: string; role: Role };
 
-/** Members and pending Invites in one list, by name (or email), case-insensitively. */
-export function membersAndInvites(members: MemberRecord[], invites: PendingInvite[]): MemberRow[] {
+const byLabel = (a: MemberRow, b: MemberRow) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+
+/**
+ * Members and pending Invites in one list, by name (or email),
+ * case-insensitively. Members carry their Interest count.
+ */
+export function membersAndInvites(
+  members: MemberRecord[],
+  invites: PendingInvite[],
+  interestCounts: Map<string, number> = new Map(),
+): MemberRow[] {
   const rows: MemberRow[] = [
     ...members.map((m) => ({
       kind: "member" as const,
       key: `member:${m.uid}`,
+      uid: m.uid,
       label: m.displayName || m.email,
       email: m.email,
       role: m.role,
+      interestCount: interestCounts.get(m.uid) ?? 0,
     })),
     ...invites.map((i) => ({
       kind: "invite" as const,
@@ -32,7 +43,61 @@ export function membersAndInvites(members: MemberRecord[], invites: PendingInvit
       role: i.role,
     })),
   ];
-  return rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+  return rows.sort(byLabel);
+}
+
+/** Interests per Member uid. */
+export function interestCountsByUid(interests: { uid: string }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const { uid } of interests) counts.set(uid, (counts.get(uid) ?? 0) + 1);
+  return counts;
+}
+
+export type MemberSort = "name" | "email" | "role" | "interests";
+
+export const MEMBER_SORTS: { value: MemberSort; label: string }[] = [
+  { value: "name", label: "Name" },
+  { value: "email", label: "Email" },
+  { value: "role", label: "Role" },
+  { value: "interests", label: "Interest count" },
+];
+
+const interestsOf = (row: MemberRow) => (row.kind === "member" ? row.interestCount : 0);
+
+const COMPARE: Record<MemberSort, (a: MemberRow, b: MemberRow) => number> = {
+  name: byLabel,
+  email: (a, b) => a.email.localeCompare(b.email, undefined, { sensitivity: "base" }) || byLabel(a, b),
+  role: (a, b) => Number(b.role === "estateAdmin") - Number(a.role === "estateAdmin") || byLabel(a, b),
+  interests: (a, b) => interestsOf(b) - interestsOf(a) || byLabel(a, b),
+};
+
+/** The rows matching a name/email search, in the chosen order. */
+export function visibleRows(rows: MemberRow[], { search, sort }: { search: string; sort: MemberSort }): MemberRow[] {
+  const q = search.trim().toLowerCase();
+  return rows
+    .filter((r) => !q || r.label.toLowerCase().includes(q) || r.email.toLowerCase().includes(q))
+    .sort(COMPARE[sort]);
+}
+
+/** Member email addresses (not pending Invites), for a BCC line. */
+export function memberEmails(rows: MemberRow[]): string {
+  return rows
+    .filter((r) => r.kind === "member" && r.email)
+    .map((r) => r.email)
+    .join(", ");
+}
+
+const interests = (n: number) => `${n} Interest${n === 1 ? "" : "s"}`;
+
+export function removeConfirmation(name: string, interestCount: number): string {
+  return `Remove ${name} from this Estate? ${
+    interestCount === 0 ? "They have no Interests." : `Their ${interests(interestCount)} will be deleted.`
+  }`;
+}
+
+export function leaveConfirmation(estateName: string, interestCount: number): string {
+  const what = interestCount === 0 ? "You have no Interests here" : `Your ${interests(interestCount)} will be deleted`;
+  return `Leave ${estateName}? ${what}, and you can only come back through a new Invite.`;
 }
 
 /** Why a (normalized) address can't be invited again, or null. */

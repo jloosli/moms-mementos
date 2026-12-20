@@ -1,15 +1,37 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useMyEstates } from "../contexts/MyEstatesContext";
 import { withLiveEstate, type MyEstate } from "../lib/estates";
+import { db } from "../lib/firebase";
+import { leaveEstate } from "../lib/memberCalls";
+import { countMyInterests } from "../lib/memberData";
+import { leaveConfirmation } from "../lib/members";
 
 const ALL_ESTATES = "__all__";
 
 export default function Header({ estate }: { estate?: MyEstate }) {
   const { user, logout } = useAuth();
-  const { estates: myEstates } = useMyEstates();
+  const { estates: myEstates, refresh } = useMyEstates();
   const estates = withLiveEstate(myEstates, estate);
   const navigate = useNavigate();
+  const [leaving, setLeaving] = useState(false);
+
+  async function onLeave() {
+    if (!estate || !user) return;
+    setLeaving(true);
+    try {
+      const count = await countMyInterests(db, estate.id, user.uid);
+      if (!window.confirm(leaveConfirmation(estate.name, count))) return;
+      await leaveEstate(estate.id);
+      await refresh();
+      navigate("/", { replace: true });
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Could not leave the Estate.");
+    } finally {
+      setLeaving(false);
+    }
+  }
 
   return (
     <header className="bg-purple-700 text-white shadow-md">
@@ -49,6 +71,15 @@ export default function Header({ estate }: { estate?: MyEstate }) {
             >
               Admin
             </Link>
+          )}
+          {estate && (
+            <button
+              onClick={onLeave}
+              disabled={leaving}
+              className="text-sm text-purple-200 hover:text-white underline cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              Leave this Estate
+            </button>
           )}
           <span className="text-sm text-purple-200 hidden sm:inline">
             {user?.displayName || user?.email}

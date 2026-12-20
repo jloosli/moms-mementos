@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "./firebase";
 import type { PendingInvite } from "./inviteData";
-import type { MemberRecord } from "./members";
+import { interestCountsByUid, type MemberRecord } from "./members";
 
-/** Live member records and pending Invites of an Estate (Estate Admins only). */
+/** Live member records, pending Invites and Interest counts per Member of an Estate (Estate Admins only). */
 export function useMembersAndInvites(estateId: string) {
   const [members, setMembers] = useState<MemberRecord[] | null>(null);
   const [invites, setInvites] = useState<PendingInvite[] | null>(null);
+  const [interests, setInterests] = useState<{ uid: string }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,11 +40,24 @@ export function useMembersAndInvites(estateId: string) {
         ),
       onError,
     );
+    const stopInterests = onSnapshot(
+      collection(db, "estates", estateId, "interests"),
+      (snap) => setInterests(snap.docs.map((d) => ({ uid: String(d.data().uid ?? "") }))),
+      onError,
+    );
     return () => {
       stopMembers();
       stopInvites();
+      stopInterests();
     };
   }, [estateId]);
 
-  return { members: members ?? [], invites: invites ?? [], loading: members === null || invites === null, error };
+  const interestCounts = useMemo(() => interestCountsByUid(interests ?? []), [interests]);
+  return {
+    members: members ?? [],
+    invites: invites ?? [],
+    interestCounts,
+    loading: members === null || invites === null || interests === null,
+    error,
+  };
 }

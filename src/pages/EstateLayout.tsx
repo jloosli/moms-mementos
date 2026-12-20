@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { watchMyMembership, type Membership } from "../lib/memberData";
 import { Outlet, useOutletContext, useParams } from "react-router-dom";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -23,17 +25,35 @@ export function useCurrentEstate(): MyEstate {
 export default function EstateLayout() {
   const { slug = "" } = useParams();
   const { estates, loading, error } = useMyEstates();
+  const { user } = useAuth();
   const resolved = resolveEstate(estates, slug);
 
   if (loading) return <LoadingScreen />;
   if (error) return <ErrorScreen message={error} />;
   if (!resolved) return <NoAccessScreen />;
-  return <LiveEstate key={resolved.id} estate={resolved} />;
+  return <LiveEstate key={resolved.id} estate={resolved} uid={user?.uid ?? ""} />;
 }
 
-function LiveEstate({ estate }: { estate: MyEstate }) {
+function LiveEstate({ estate, uid }: { estate: MyEstate; uid: string }) {
   // Keep name, welcome note and the Interests switch live.
   const [live, setLive] = useState<Partial<MyEstate>>({});
+  // And the person's own membership: a role change shows at once, and a
+  // Member removed while signed in gets the no-access screen.
+  const [membership, setMembership] = useState<Membership | null | undefined>(undefined);
+  const { refresh } = useMyEstates();
+
+  useEffect(
+    () =>
+      watchMyMembership(db, estate.id, uid, setMembership, (err) =>
+        console.error("Could not watch the membership", err)
+      ),
+    [estate.id, uid]
+  );
+
+  useEffect(() => {
+    // Gone: reload "my Estates" so the picker and header drop this one.
+    if (membership === null) refresh();
+  }, [membership, refresh]);
 
   useEffect(() => {
     setLastEstateSlug(estate.slug);
@@ -57,6 +77,9 @@ function LiveEstate({ estate }: { estate: MyEstate }) {
     [estate.id, estate.name]
   );
 
-  const context: EstateOutletContext = { estate: { ...estate, ...live } };
+  if (membership === null) return <NoAccessScreen />;
+  const context: EstateOutletContext = {
+    estate: { ...estate, ...live, ...(membership ? { role: membership.role } : {}) },
+  };
   return <Outlet context={context} />;
 }

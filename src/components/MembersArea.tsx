@@ -4,16 +4,35 @@ import type { MyEstate, Role } from "../lib/estates";
 import { db } from "../lib/firebase";
 import { createInvite, revokeInvite } from "../lib/inviteData";
 import { inviteEmailError, inviteMessage, mailtoHref, normalizeEmail } from "../lib/invites";
+import { changeMemberRole, removeMember } from "../lib/memberCalls";
 import { useMembersAndInvites } from "../lib/memberHooks";
-import { inviteConflict, membersAndInvites } from "../lib/members";
+import {
+  MEMBER_SORTS,
+  inviteConflict,
+  memberEmails,
+  membersAndInvites,
+  removeConfirmation,
+  visibleRows,
+  type MemberRow,
+  type MemberSort,
+} from "../lib/members";
 
 const ROLE_LABEL: Record<Role, string> = { member: "Member", estateAdmin: "Estate Admin" };
 
-/** Members area of the Estate admin page (first cut): invite, list, revoke. */
+/**
+ * Members area of the Estate admin page: one sortable, searchable list of
+ * Members and pending Invites; invite, revoke, change role, remove, and copy
+ * Member emails. Members never see this list (rules allow Estate Admins only).
+ */
 export default function MembersArea({ estate }: { estate: MyEstate }) {
   const { user } = useAuth();
-  const { members, invites, loading, error } = useMembersAndInvites(estate.id);
-  const rows = useMemo(() => membersAndInvites(members, invites), [members, invites]);
+  const { members, invites, interestCounts, loading, error } = useMembersAndInvites(estate.id);
+  const rows = useMemo(() => membersAndInvites(members, invites, interestCounts), [members, invites, interestCounts]);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<MemberSort>("name");
+  const shown = useMemo(() => visibleRows(rows, { search, sort }), [rows, search, sort]);
+  const [pendingUid, setPendingUid] = useState<string | null>(null);
+  const [emailsCopied, setEmailsCopied] = useState(false);
 
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("member");
@@ -70,6 +89,42 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
       if (sent?.email === address) setSent(null);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not revoke the Invite.");
+    }
+  }
+
+  async function onChangeRole(row: Extract<MemberRow, { kind: "member" }>, role: Role) {
+    if (role === row.role) return;
+    if (row.uid === user?.uid && role === "member" && !window.confirm("Give up your Estate Admin role?")) return;
+    setPendingUid(row.uid);
+    setFormError(null);
+    try {
+      await changeMemberRole(estate.id, row.uid, role);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not change the role.");
+    } finally {
+      setPendingUid(null);
+    }
+  }
+
+  async function onRemove(row: Extract<MemberRow, { kind: "member" }>) {
+    if (!window.confirm(removeConfirmation(row.label, row.interestCount))) return;
+    setPendingUid(row.uid);
+    setFormError(null);
+    try {
+      await removeMember(estate.id, row.uid);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not remove the Member.");
+    } finally {
+      setPendingUid(null);
+    }
+  }
+
+  async function onCopyEmails() {
+    try {
+      await navigator.clipboard.writeText(memberEmails(rows));
+      setEmailsCopied(true);
+    } catch {
+      setFormError("Couldn't copy to the clipboard.");
     }
   }
 
@@ -133,6 +188,42 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
         </div>
       )}
 
+      <div className="flex flex-wrap gap-3 items-center mb-3">
+        <label htmlFor="member-search" className="sr-only">
+          Search Members
+        </label>
+        <input
+          id="member-search"
+          type="search"
+          placeholder="Search by name or email..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm flex-1 min-w-[200px] focus:outline-none focus:ring-2 focus:ring-purple-500"
+        />
+        <label htmlFor="member-sort" className="text-sm text-gray-600">
+          Sort by
+        </label>
+        <select
+          id="member-sort"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as MemberSort)}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+        >
+          {MEMBER_SORTS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <button
+          onClick={onCopyEmails}
+          onBlur={() => setEmailsCopied(false)}
+          className="px-3 py-2 bg-white border border-purple-300 rounded-lg text-sm text-purple-800 hover:bg-purple-50 cursor-pointer"
+        >
+          {emailsCopied ? "Copied" : "Copy Member emails"}
+        </button>
+      </div>
+
       {error ? (
         <p className="text-sm text-red-600">Could not load Members: {error}</p>
       ) : loading ? (
@@ -145,11 +236,19 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
                 <th className="px-4 py-3 font-medium text-gray-700">Name</th>
                 <th className="px-4 py-3 font-medium text-gray-700">Email</th>
                 <th className="px-4 py-3 font-medium text-gray-700">Role</th>
+                <th className="px-4 py-3 font-medium text-gray-700 text-center">Interests</th>
                 <th className="px-4 py-3 font-medium text-gray-700"></th>
               </tr>
             </thead>
             <tbody className="divide-y">
-              {rows.map((row) => (
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
+                    {search ? "No Members match." : "No Members yet."}
+                  </td>
+                </tr>
+              )}
+              {shown.map((row) => (
                 <tr key={row.key}>
                   <td className="px-4 py-3 text-gray-900">
                     {row.kind === "member" ? (
@@ -161,8 +260,35 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
                     )}
                   </td>
                   <td className="px-4 py-3 text-gray-600">{row.email}</td>
-                  <td className="px-4 py-3 text-gray-600">{ROLE_LABEL[row.role]}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {row.kind === "member" ? (
+                      <select
+                        aria-label={`Role of ${row.label}`}
+                        value={row.role}
+                        disabled={pendingUid === row.uid}
+                        onChange={(e) => onChangeRole(row, e.target.value as Role)}
+                        className="px-2 py-1 border border-gray-300 rounded text-sm bg-white disabled:opacity-50"
+                      >
+                        <option value="member">{ROLE_LABEL.member}</option>
+                        <option value="estateAdmin">{ROLE_LABEL.estateAdmin}</option>
+                      </select>
+                    ) : (
+                      ROLE_LABEL[row.role]
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center text-gray-600">
+                    {row.kind === "member" ? row.interestCount : ""}
+                  </td>
                   <td className="px-4 py-3 text-right">
+                    {row.kind === "member" && (
+                      <button
+                        onClick={() => onRemove(row)}
+                        disabled={pendingUid === row.uid}
+                        className="text-sm text-red-700 hover:text-red-900 underline cursor-pointer disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
                     {row.kind === "invite" && (
                       <button
                         onClick={() => onRevoke(row.email)}
