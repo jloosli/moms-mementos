@@ -114,6 +114,15 @@ export function recipientNames(d: Distribution, groups: NamesById): string[] {
 }
 
 /**
+ * A CSV cell, quoted. A leading =, +, -, @, tab or carriage return gets a
+ * leading ' so a spreadsheet shows the text instead of running it as a formula.
+ */
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/**
  * The Distribution CSV: one row per Item, in the order given, with Item
  * number, Title, Category, Location, Interest count, a column per Family
  * Group listing its interested Members, No Family Group, Status, Recipients.
@@ -138,5 +147,5 @@ export function distributionCsv(rows: DistributionRow[], lists: EstateLists, gro
       ];
     }),
   ];
-  return table.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+  return table.map((r) => r.map(csvCell).join(",")).join("\n");
 }

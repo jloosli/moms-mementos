@@ -21,7 +21,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 
-// Seed data follows the shapes scripts/migrate-to-estates writes (see #23).
+// Seed data follows the shapes of an Estate in production (see #23).
 let env: RulesTestEnvironment
 
 beforeAll(async () => {
@@ -243,6 +243,19 @@ describe('deleting an Item', () => {
       await setDoc(doc(ctx.firestore(), 'estates/portia/interests/alice_gone'), { uid: 'alice', itemId: 'gone' })
     })
     await assertSucceeds(deleteDoc(doc(as('admin'), 'estates/portia/interests/alice_gone')))
+  })
+
+  it("still succeeds when a Member removed one of its Interests mid-delete", async () => {
+    const db = as('admin')
+    const batch = writeBatch(db)
+    batch.delete(doc(db, 'estates/portia/items/item1'))
+    batch.delete(doc(db, 'estates/portia/interests/alice_item1'))
+    batch.delete(doc(db, 'estates/portia/interests/bob_item1'))
+    await assertSucceeds(batch.commit())
+  })
+
+  it("a Member cannot delete an Interest that isn't there", async () => {
+    await assertFails(deleteDoc(doc(as('bob'), 'estates/portia/interests/carol_item1')))
   })
 
   it("a Member cannot delete others' Interests that way", async () => {

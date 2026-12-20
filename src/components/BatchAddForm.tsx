@@ -13,6 +13,7 @@ import {
   type BatchState,
   type SharedField,
 } from "../lib/batchAdd";
+import Modal from "./Modal";
 
 interface PickedPhoto {
   key: string;
@@ -141,8 +142,7 @@ export default function BatchAddForm({ estateId, lists, onClose }: BatchAddFormP
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center overflow-y-auto p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="batch-add-title" className="bg-white rounded-lg shadow-xl w-full max-w-5xl p-6">
+    <Modal labelledBy="batch-add-title" onClose={() => !busy && close()} align="items-start" panelClassName="bg-white rounded-lg shadow-xl w-full max-w-5xl p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 id="batch-add-title" className="text-xl font-bold text-gray-900">
             Batch add
@@ -291,7 +291,6 @@ export default function BatchAddForm({ estateId, lists, onClose }: BatchAddFormP
             Save {state.rows.length || ""} Item{state.rows.length === 1 ? "" : "s"}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -144,9 +144,22 @@ export async function createItems(store: ItemStore, drafts: ItemDraft[]): Promis
   }
 }
 
+/** Another Estate Admin changed the Item's photos after this form was opened. */
+export class ItemPhotosChangedError extends Error {
+  constructor() {
+    super("Someone else changed this Item's photos. Close it and open it again to see their changes.");
+    this.name = "ItemPhotosChangedError";
+  }
+}
+
+const samePhotos = (a: Photo[], b: Photo[]) => a.length === b.length && a.every((p, i) => p.path === b[i].path);
+
 /**
  * Saves an edited Item: uploads new photos, writes the fields and the new
  * photo order, then deletes photos the form removed (from `previousPhotos`).
+ * The write is a transaction that refuses (ItemPhotosChangedError) when the
+ * saved photos no longer match `previousPhotos`, so a save from a stale form
+ * can't bring back a photo another Estate Admin deleted.
  */
 export async function updateItem(
   store: ItemStore,
@@ -157,7 +170,14 @@ export async function updateItem(
   if (!draft.title.trim()) throw new Error("An Item needs a title.");
   const { photos, uploaded } = await resolvePhotos(store, itemId, draft.photos);
   try {
-    await updateDoc(doc(store.db, "estates", store.estateId, "items", itemId), itemFields(draft, photos));
+    const itemRef = doc(store.db, "estates", store.estateId, "items", itemId);
+    await runTransaction(store.db, async (tx) => {
+      const current = await tx.get(itemRef);
+      if (!samePhotos((current.data()?.photos as Photo[] | undefined) ?? [], previousPhotos)) {
+        throw new ItemPhotosChangedError();
+      }
+      tx.update(itemRef, itemFields(draft, photos));
+    });
   } catch (err) {
     await deletePhotos(store, uploaded).catch(() => {});
     throw err;

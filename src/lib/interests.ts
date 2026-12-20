@@ -1,4 +1,3 @@
-// No Firebase imports here: scripts/migrate-to-estates/plan.ts uses interestId too.
 import type { InterestRecord } from "./adminInterests";
 
 /** The ID of a Member's Interest in an Item: estates/{id}/interests/{uid}_{itemId}. */

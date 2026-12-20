@@ -17,10 +17,7 @@ import {
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, googleProvider } from "../lib/firebase";
 import { emailLinkContinueUrl } from "../lib/returnPath";
-
-// The address an emailed sign-in link was sent to, so opening the link in the
-// same browser needn't ask for it again.
-const EMAIL_FOR_SIGN_IN = "emailForSignIn";
+import { forgetSignInEmail, rememberSignInEmail, rememberedSignInEmail } from "../lib/signInEmail";
 
 interface AuthContextType {
   user: User | null;
@@ -76,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       url: emailLinkContinueUrl(window.location.origin, from),
       handleCodeInApp: true,
     });
-    window.localStorage.setItem(EMAIL_FOR_SIGN_IN, email);
+    rememberSignInEmail(email);
   }
 
   function isSignInLink() {
@@ -84,12 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function emailForSignInLink() {
-    return window.localStorage.getItem(EMAIL_FOR_SIGN_IN);
+    return rememberedSignInEmail();
   }
 
   async function completeSignInLink(email: string) {
     await signInWithEmailLink(auth, email, window.location.href);
-    window.localStorage.removeItem(EMAIL_FOR_SIGN_IN);
+    forgetSignInEmail();
   }
 
   async function logout() {
