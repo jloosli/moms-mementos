@@ -45,7 +45,7 @@ export function useEstateItems(estateId: string) {
   return { items: current?.items ?? [], loading: !current };
 }
 
-function useNamedList(estateId: string, name: "categories" | "locations") {
+function useNamedList(estateId: string, name: "categories" | "locations" | "familyGroups") {
   const [state, setState] = useState<{ estateId: string; entries: Record<string, string> } | null>(null);
   useEffect(
     () =>
@@ -69,6 +69,11 @@ export function useEstateLists(estateId: string): EstateLists {
     categories: useNamedList(estateId, "categories"),
     locations: useNamedList(estateId, "locations"),
   };
+}
+
+/** Live Family Groups of one Estate (ID -> name). */
+export function useFamilyGroups(estateId: string): Record<string, string> {
+  return useNamedList(estateId, "familyGroups");
 }
 
 /** Live IDs of the Items the signed-in Member is interested in, in one Estate. */

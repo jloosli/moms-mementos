@@ -7,6 +7,8 @@ import {
   membersAndInvites,
   removeConfirmation,
   visibleRows,
+  familyGroupOptions,
+  membersPerFamilyGroup,
 } from "./members";
 
 const members = [
@@ -19,8 +21,8 @@ describe("membersAndInvites", () => {
   it("lists Members and pending Invites together, by name or email, case-insensitively", () => {
     expect(membersAndInvites(members, invites)).toEqual([
       { kind: "invite", key: "invite:amy@example.com", label: "amy@example.com", email: "amy@example.com", role: "member" },
-      { kind: "member", key: "member:u1", uid: "u1", label: "Bea@Example.com", email: "Bea@Example.com", role: "estateAdmin", interestCount: 0 },
-      { kind: "member", key: "member:u2", uid: "u2", label: "zed", email: "zed@example.com", role: "member", interestCount: 0 },
+      { kind: "member", key: "member:u1", uid: "u1", label: "Bea@Example.com", email: "Bea@Example.com", role: "estateAdmin", interestCount: 0, familyGroupId: null },
+      { kind: "member", key: "member:u2", uid: "u2", label: "zed", email: "zed@example.com", role: "member", interestCount: 0, familyGroupId: null },
     ]);
   });
 });
@@ -87,5 +89,32 @@ describe("removeConfirmation", () => {
     expect(leaveConfirmation("Portia Loosli", 2)).toBe(
       "Leave Portia Loosli? Your 2 Interests will be deleted, and you can only come back through a new Invite.",
     );
+  });
+});
+
+describe("Family Groups in the Members list", () => {
+  const grouped = [
+    { uid: "a", displayName: "Ann", email: "a@example.com", role: "member" as const, familyGroupId: "g1" },
+    { uid: "b", displayName: "Ben", email: "b@example.com", role: "member" as const, familyGroupId: "g1" },
+    { uid: "c", displayName: "Cy", email: "c@example.com", role: "member" as const, familyGroupId: "g2" },
+    { uid: "d", displayName: "Di", email: "d@example.com", role: "member" as const },
+  ];
+  const rows = membersAndInvites(grouped, invites);
+
+  it("each Member row carries its Family Group, or null when ungrouped", () => {
+    const byUid = Object.fromEntries(rows.flatMap((r) => (r.kind === "member" ? [[r.uid, r.familyGroupId]] : [])));
+    expect(byUid).toEqual({ a: "g1", b: "g1", c: "g2", d: null });
+  });
+
+  it("counts Members per Family Group (ungrouped Members and Invites aren't counted)", () => {
+    expect(membersPerFamilyGroup(rows)).toEqual(new Map([["g1", 2], ["g2", 1]]));
+  });
+
+  it("offers the groups in the picker by name, case-insensitively", () => {
+    expect(familyGroupOptions({ g1: "smith", g2: "Jane's family", g3: "Adams" })).toEqual([
+      { id: "g3", name: "Adams" },
+      { id: "g2", name: "Jane's family" },
+      { id: "g1", name: "smith" },
+    ]);
   });
 });

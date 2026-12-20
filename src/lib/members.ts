@@ -7,11 +7,13 @@ export interface MemberRecord {
   displayName: string;
   email: string;
   role: Role;
+  /** The Member's Family Group, if any. */
+  familyGroupId?: string | null;
 }
 
 /** One row of the Members area: a Member or a pending Invite. */
 export type MemberRow =
-  | { kind: "member"; key: string; uid: string; label: string; email: string; role: Role; interestCount: number }
+  | { kind: "member"; key: string; uid: string; label: string; email: string; role: Role; interestCount: number; familyGroupId: string | null }
   | { kind: "invite"; key: string; label: string; email: string; role: Role };
 
 const byLabel = (a: MemberRow, b: MemberRow) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
@@ -34,6 +36,7 @@ export function membersAndInvites(
       email: m.email,
       role: m.role,
       interestCount: interestCounts.get(m.uid) ?? 0,
+      familyGroupId: m.familyGroupId ?? null,
     })),
     ...invites.map((i) => ({
       kind: "invite" as const,
@@ -44,6 +47,22 @@ export function membersAndInvites(
     })),
   ];
   return rows.sort(byLabel);
+}
+
+/** How many Members each Family Group has, by group ID. */
+export function membersPerFamilyGroup(rows: MemberRow[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.kind === "member" && row.familyGroupId) counts.set(row.familyGroupId, (counts.get(row.familyGroupId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Family Groups (ID -> name) for a picker, by name. */
+export function familyGroupOptions(groups: Record<string, string>): { id: string; name: string }[] {
+  return Object.entries(groups)
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
 /** Interests per Member uid. */
