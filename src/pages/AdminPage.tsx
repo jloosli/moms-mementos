@@ -11,6 +11,7 @@ import { useCurrentEstate } from "./EstateLayout";
 import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } from "../lib/estateHooks";
 import { matchesSearch, type GalleryItem } from "../lib/gallery";
 import { groupInterestsByItem } from "../lib/adminInterests";
+import AdminPrototype from "./AdminPage.prototype"; // PROTOTYPE
 
 /** /e/:slug/admin — Estate Admins only; others go back to the gallery. */
 export default function AdminPage() {
@@ -18,7 +19,8 @@ export default function AdminPage() {
   if (estate.role !== "estateAdmin") {
     return <Navigate to={`/e/${estate.slug}/`} replace />;
   }
-  return <AdminDashboard />;
+  // PROTOTYPE: navigation-form variants; the old dashboard is kept for reference.
+  return import.meta.env.PROD ? <AdminDashboard /> : <AdminPrototype />;
 }
 
 function AdminDashboard() {
