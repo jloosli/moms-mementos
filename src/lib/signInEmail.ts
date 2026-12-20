@@ -14,8 +14,13 @@ function attempt<T>(fn: () => T, fallback: T): T {
   }
 }
 
+/** Remembers the address; if that fails, forgets any older one so it isn't used instead. */
 export function rememberSignInEmail(email: string, storage: GetStorage = browserStorage): void {
-  attempt(() => storage().setItem(KEY, email), undefined);
+  try {
+    storage().setItem(KEY, email);
+  } catch {
+    forgetSignInEmail(storage);
+  }
 }
 
 export function rememberedSignInEmail(storage: GetStorage = browserStorage): string | null {

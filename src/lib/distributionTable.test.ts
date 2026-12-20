@@ -104,4 +104,12 @@ describe('distributionCsv', () => {
     )
     expect(titles).toEqual([`"'=1+1"`, `"'+SUM(A1)"`, `"'-2"`, `"'@cmd"`, `"'\tTab"`, `"'\rCR"`, '"Plain"'])
   })
+
+  it('also neutralises a leading line feed and full-width formula markers', () => {
+    const [row] = distributionRows([rows[0].item], [], memberGroups, {})
+    for (const title of ['\n=1+1', '＝1+1', '＋1', '－1', '＠cmd']) {
+      const csv = distributionCsv([{ ...row, item: { ...row.item, title } }], lists, {})
+      expect(csv).toContain(`,"'${title}",`)
+    }
+  })
 })

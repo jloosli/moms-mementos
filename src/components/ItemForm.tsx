@@ -136,7 +136,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
   }
 
   return (
-    <Modal labelledBy="item-form-title" onClose={() => !busy && close()} panelClassName="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
+    <Modal labelledBy="item-form-title" onClose={close} busy={!!busy} panelClassName="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
         <h2 id="item-form-title" className="text-xl font-bold text-gray-900 mb-4">
           {item ? `Edit Item #${item.number}` : "Add Item"}
         </h2>

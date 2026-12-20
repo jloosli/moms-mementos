@@ -114,11 +114,12 @@ export function recipientNames(d: Distribution, groups: NamesById): string[] {
 }
 
 /**
- * A CSV cell, quoted. A leading =, +, -, @, tab or carriage return gets a
- * leading ' so a spreadsheet shows the text instead of running it as a formula.
+ * A CSV cell, quoted. A leading =, +, -, @ (or their full-width forms ＝＋－＠),
+ * tab, carriage return or line feed gets a leading ' so a spreadsheet shows
+ * the text instead of running it as a formula.
  */
 function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = /^[=+\-@\t\r\n＝＋－＠]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 

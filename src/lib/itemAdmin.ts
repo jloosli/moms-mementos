@@ -164,7 +164,8 @@ const samePhotos = (a: Photo[], b: Photo[]) => a.length === b.length && a.every(
 
 /**
  * Saves an edited Item: uploads new photos, writes the fields and the new
- * photo order, then deletes photos the form removed (from `previousPhotos`).
+ * photo order, then deletes photos the form removed (from `previousPhotos`),
+ * best-effort.
  * The write is a transaction that refuses (ItemPhotosChangedError) when the
  * saved photos no longer match `previousPhotos`, so a save from a stale form
  * can't bring back a photo another Estate Admin deleted.
@@ -191,8 +192,13 @@ export async function updateItem(
     await deletePhotos(store, uploaded).catch(() => {});
     throw err;
   }
+  // The save has committed; a failed cleanup only leaves an unused object
+  // behind, so it mustn't report the save as failed (a retry would then
+  // look like someone else's change).
   const kept = new Set(photos.map((p) => p.path));
-  await deletePhotos(store, previousPhotos.filter((p) => !kept.has(p.path)));
+  await deletePhotos(store, previousPhotos.filter((p) => !kept.has(p.path))).catch((err) =>
+    console.warn("Saved the Item, but couldn't delete its removed photos", err),
+  );
 }
 
 function interestsOf(store: ItemStore, itemId: string) {

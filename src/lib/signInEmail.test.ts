@@ -40,6 +40,18 @@ describe("sign-in email memory", () => {
     expect(rememberedSignInEmail(() => storage)).toBeNull();
   });
 
+  it("forgets the previous address when storing a new one fails", () => {
+    const storage = memoryStorage();
+    rememberSignInEmail("old@example.com", () => storage);
+    const failingWrites: Storage = Object.assign(storage, {
+      setItem: () => {
+        throw new DOMException("quota", "QuotaExceededError");
+      },
+    });
+    rememberSignInEmail("new@example.com", () => failingWrites);
+    expect(rememberedSignInEmail(() => failingWrites)).toBeNull();
+  });
+
   it("is best-effort: blocked or failing storage remembers nothing and never throws", () => {
     for (const storage of [blocked, () => full]) {
       expect(() => rememberSignInEmail("ann@example.com", storage)).not.toThrow();
