@@ -38,15 +38,17 @@ export default function ItemCard({
   const colorClass = categoryColors[categoryName] || categoryColors.Other;
   const images = item.photos.map((p) => p.url);
   const hasMultiple = images.length > 1;
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [selectedIndex, setCurrentIndex] = useState(0);
+  // Photos can change under the card (an Estate Admin removed some): keep the index in range.
+  const currentIndex = Math.min(selectedIndex, Math.max(images.length - 1, 0));
 
   function prev(e: ReactMouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
-    setCurrentIndex((i) => (i === 0 ? images.length - 1 : i - 1));
+    setCurrentIndex(currentIndex === 0 ? images.length - 1 : currentIndex - 1);
   }
   function next(e: ReactMouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
-    setCurrentIndex((i) => (i === images.length - 1 ? 0 : i + 1));
+    setCurrentIndex(currentIndex === images.length - 1 ? 0 : currentIndex + 1);
   }
 
   return (
