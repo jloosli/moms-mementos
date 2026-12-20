@@ -7,6 +7,7 @@ import {
   addListEntry,
   countItemInterests,
   createItem,
+  createItems,
   deleteItem,
   removeListEntry,
   renameListEntry,
@@ -79,6 +80,37 @@ describe('creating an Item', () => {
     )
     expect(bytes).toEqual(['one', 'two', 'three'])
     expect((await readAs('alice', 'estates/portia'))?.itemCounter).toBe(5)
+  })
+})
+
+describe('batch add', () => {
+  const titles = ['Clock', 'Vase', 'Lamp', 'Pan', 'Rug', 'Chair', 'Quilt', 'Mirror', 'Book']
+
+  it('creates all the Items together, numbered consecutively in row order, each with its photos', async () => {
+    const drafts = titles.map((title, i) => draft({ title, description: '', photos: i === 1 ? [jpeg('p2'), jpeg('p5')] : [jpeg(title)] }))
+    const created = await createItems(store('admin'), drafts)
+
+    expect(created.map((c) => c.number)).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13])
+    const items = await Promise.all(created.map(({ id }) => readAs('alice', `estates/portia/items/${id}`)))
+    expect(items.map((i) => [i?.number, i?.title])).toEqual(titles.map((t, i) => [i + 5, t]))
+    expect(items[1]?.photos).toHaveLength(2)
+    const second = await Promise.all(items[1]!.photos.map(async (p: { path: string }) =>
+      new TextDecoder().decode(await getBytes(ref(store('alice').storage, p.path)))))
+    expect(second).toEqual(['p2', 'p5'])
+    expect((await readAs('alice', 'estates/portia'))?.itemCounter).toBe(13)
+  })
+
+  it('saves nothing when any row lacks a title', async () => {
+    const drafts = [draft({ title: 'Clock', photos: [jpeg('a')] }), draft({ title: ' ', photos: [jpeg('b')] })]
+    await expect(createItems(store('admin'), drafts)).rejects.toThrow(/title/)
+    const items = await getDocs(collection(store('admin').db, 'estates/portia/items'))
+    expect(items.size).toBe(0)
+    expect((await readAs('admin', 'estates/portia'))?.itemCounter).toBe(4)
+  })
+
+  it('a Member cannot batch add', async () => {
+    await expect(createItems(store('alice'), [draft({ photos: [] }), draft({ photos: [] })])).rejects.toThrow()
+    expect((await readAs('alice', 'estates/portia'))?.itemCounter).toBe(4)
   })
 })
 

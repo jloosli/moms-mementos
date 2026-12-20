@@ -88,25 +88,47 @@ function itemFields(draft: ItemDraft, photos: Photo[]) {
  * same transaction, so numbers are never reused.
  */
 export async function createItem(store: ItemStore, draft: ItemDraft): Promise<{ id: string; number: number }> {
-  if (!draft.title.trim()) throw new Error("An Item needs a title.");
+  const [created] = await createItems(store, [draft]);
+  return created;
+}
+
+/** A transaction takes at most 500 writes: the counter bump plus the Items. */
+export const MAX_BATCH_ITEMS = 499;
+
+/**
+ * Creates several Items together (batch add): one transaction bumps the
+ * Estate's counter by drafts.length and numbers the Items consecutively in
+ * the order given. Every draft needs a title, or nothing is saved. Photos
+ * are uploaded first and deleted again if the transaction fails.
+ */
+export async function createItems(store: ItemStore, drafts: ItemDraft[]): Promise<{ id: string; number: number }[]> {
+  if (drafts.length === 0) return [];
+  if (drafts.some((d) => !d.title.trim())) throw new Error("Every Item needs a title.");
+  if (drafts.length > MAX_BATCH_ITEMS) throw new Error(`Add at most ${MAX_BATCH_ITEMS} Items at a time.`);
   const estateRef = doc(store.db, "estates", store.estateId);
-  const itemRef = doc(collection(store.db, "estates", store.estateId, "items"));
-  const { photos, uploaded } = await resolvePhotos(store, itemRef.id, draft.photos);
+  const itemRefs = drafts.map(() => doc(collection(store.db, "estates", store.estateId, "items")));
+  const settled = await Promise.allSettled(drafts.map((d, i) => resolvePhotos(store, itemRefs[i].id, d.photos)));
+  const resolved = settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
+  const uploaded = resolved.flatMap((r) => r.uploaded);
   try {
-    const number = await runTransaction(store.db, async (tx) => {
+    const failed = settled.find((s): s is PromiseRejectedResult => s.status === "rejected");
+    if (failed) throw failed.reason;
+    const first = await runTransaction(store.db, async (tx) => {
       const estate = await tx.get(estateRef);
-      const next = (Number(estate.data()?.itemCounter) || 0) + 1;
-      tx.update(estateRef, { itemCounter: next });
-      tx.set(itemRef, {
-        number: next,
-        ...itemFields(draft, photos),
-        createdAt: serverTimestamp(),
-        distributionStatus: "undecided",
-        recipientFamilyGroupIds: [],
+      const start = (Number(estate.data()?.itemCounter) || 0) + 1;
+      tx.update(estateRef, { itemCounter: start + drafts.length - 1 });
+      drafts.forEach((draft, i) => {
+        tx.set(itemRefs[i], {
+          number: start + i,
+          ...itemFields(draft, resolved[i].photos),
+          createdAt: serverTimestamp(),
+          distributionStatus: "undecided",
+          recipientFamilyGroupIds: [],
+        });
       });
-      return next;
+      return start;
     });
-    return { id: itemRef.id, number };
+    return itemRefs.map((r, i) => ({ id: r.id, number: first + i }));
   } catch (err) {
     await deletePhotos(store, uploaded).catch(() => {});
     throw err;
