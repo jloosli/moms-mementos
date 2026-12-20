@@ -63,7 +63,7 @@ export default function Header({ estate }: { estate?: MyEstate }) {
               </Link>
             ))}
         </div>
-        <div className="flex items-center gap-4 ml-auto">
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 ml-auto">
           {estate?.role === "estateAdmin" && (
             <Link
               to={`/e/${estate.slug}/admin`}
