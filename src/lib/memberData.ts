@@ -7,7 +7,7 @@ import {
   where,
   type Firestore,
 } from "firebase/firestore";
-import type { Role } from "./estates";
+import { toRole, type Role } from "./estates";
 
 /** The signed-in person's own membership of one Estate. */
 export interface Membership {
@@ -42,7 +42,7 @@ export function watchMyMembership(
       onChange(
         data
           ? {
-              role: data.role === "estateAdmin" ? "estateAdmin" : "member",
+              role: toRole(data.role),
               familyGroupId: typeof data.familyGroupId === "string" ? data.familyGroupId : null,
             }
           : null,

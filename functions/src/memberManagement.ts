@@ -1,6 +1,8 @@
 import type { DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 
-export type Role = "member" | "estateAdmin";
+import { toRole, type Role } from "./role";
+
+export type { Role };
 
 /** A refusal the callable wrappers turn into an HttpsError with the same code. */
 export class MemberManagementError extends Error {
@@ -34,7 +36,7 @@ function memberRef(db: Firestore, estateId: string, uid: string): DocumentRefere
 async function roleIn(tx: Transaction, db: Firestore, estateId: string, uid: string): Promise<Role | null> {
   const snap = await tx.get(memberRef(db, estateId, uid));
   if (!snap.exists) return null;
-  return snap.get("role") === "estateAdmin" ? "estateAdmin" : "member";
+  return toRole(snap.get("role"));
 }
 
 async function requireEstateAdmin(tx: Transaction, db: Firestore, estateId: string, callerUid: string) {

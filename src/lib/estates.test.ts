@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chooseLanding, resolveEstate, withLiveEstate, type MyEstate } from './estates'
+import { chooseLanding, resolveEstate, toRole, withLiveEstate, type MyEstate } from './estates'
 
 const estate = (slug: string, role: MyEstate['role'] = 'member'): MyEstate => ({
   id: `id-${slug}`,
@@ -51,5 +51,14 @@ describe('withLiveEstate', () => {
   it('leaves the list alone when there is no current Estate', () => {
     const list = [estate('a')]
     expect(withLiveEstate(list, undefined)).toBe(list)
+  })
+})
+
+describe('toRole', () => {
+  it('reads "estateAdmin" as an Estate Admin and anything else as a Member', () => {
+    expect(toRole('estateAdmin')).toBe('estateAdmin')
+    expect(toRole('member')).toBe('member')
+    expect(toRole(undefined)).toBe('member')
+    expect(toRole('owner')).toBe('member')
   })
 })

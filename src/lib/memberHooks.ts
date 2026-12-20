@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
+import { toRole } from "./estates";
 import { db } from "./firebase";
 import type { PendingInvite } from "./inviteData";
 import { interestCountsByUid, type MemberRecord } from "./members";
@@ -23,7 +24,7 @@ export function useMembersAndInvites(estateId: string) {
               uid: d.id,
               displayName: String(data.displayName ?? ""),
               email: String(data.email ?? ""),
-              role: data.role === "estateAdmin" ? "estateAdmin" : "member",
+              role: toRole(data.role),
               familyGroupId: typeof data.familyGroupId === "string" ? data.familyGroupId : null,
             };
           }),
@@ -36,7 +37,7 @@ export function useMembersAndInvites(estateId: string) {
         setInvites(
           snap.docs.map((d) => ({
             email: d.id,
-            role: d.data().role === "estateAdmin" ? "estateAdmin" : "member",
+            role: toRole(d.data().role),
           })),
         ),
       onError,
