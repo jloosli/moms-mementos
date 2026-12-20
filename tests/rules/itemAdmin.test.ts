@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, doc, getDoc, getDocs, setDoc, type Firestore } from 'firebase/firestore'
-import { getBytes, ref, type FirebaseStorage } from 'firebase/storage'
+import { getBytes, listAll, ref, type FirebaseStorage, type StorageReference } from 'firebase/storage'
 import {
   addListEntry,
   countItemInterests,
@@ -144,6 +144,36 @@ describe('deleting an Item', () => {
     await deleteItem(store('admin'), { id: first.id, photos: [] })
     const next = await createItem(store('admin'), draft({ photos: [] }))
     expect([first.number, next.number]).toEqual([5, 6])
+  })
+})
+
+const refused = () => ({ blob: new Blob(['not an image'], { type: 'text/plain' }) })
+async function storedPaths(prefix: string): Promise<string[]> {
+  let paths: string[] = []
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const walk = async (r: StorageReference): Promise<string[]> => {
+      const res = await listAll(r)
+      return [...res.items.map((i) => i.fullPath), ...(await Promise.all(res.prefixes.map(walk))).flat()]
+    }
+    paths = await walk(ref(ctx.storage() as unknown as FirebaseStorage, prefix))
+  })
+  return paths
+}
+
+describe('a photo upload that fails', () => {
+  it('leaves no new photos behind when creating an Item', async () => {
+    const before = await storedPaths('estates/portia/items')
+    await expect(createItem(store('admin'), draft({ photos: [jpeg('one'), jpeg('two'), refused()] }))).rejects.toBeTruthy()
+    expect(await storedPaths('estates/portia/items')).toEqual(before)
+  })
+
+  it('leaves no new photos behind when editing an Item, and keeps the saved ones', async () => {
+    const { id } = await createItem(store('admin'), draft({ photos: [jpeg('one')] }))
+    const before = (await readAs('admin', `estates/portia/items/${id}`))!
+    await expect(
+      updateItem(store('admin'), id, draft({ photos: [{ photo: before.photos[0] }, jpeg('two'), jpeg('three'), refused()] }), before.photos),
+    ).rejects.toBeTruthy()
+    expect(await storedPaths(`estates/portia/items/${id}`)).toEqual([before.photos[0].path])
   })
 })
 

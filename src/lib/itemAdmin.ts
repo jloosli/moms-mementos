@@ -11,6 +11,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentReference,
 } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref, uploadBytes, type FirebaseStorage } from "firebase/storage";
 import type { Photo } from "./gallery";
@@ -41,20 +42,30 @@ async function uploadPhoto(store: ItemStore, itemId: string, blob: Blob): Promis
   const path = `estates/${store.estateId}/items/${itemId}/${newId()}`;
   const objectRef = ref(store.storage, path);
   await uploadBytes(objectRef, blob, { contentType: blob.type || "image/jpeg" });
-  return { path, url: await getDownloadURL(objectRef) };
+  try {
+    return { path, url: await getDownloadURL(objectRef) };
+  } catch (err) {
+    await deletePhotos(store, [{ path, url: "" }]).catch(() => {});
+    throw err;
+  }
 }
 
-/** Uploads the new photos (in parallel) and returns the full ordered list, plus what was uploaded. */
+/**
+ * Uploads the new photos (in parallel) and returns the full ordered list, plus
+ * what was uploaded. Waits for every upload to settle: if any fails, the ones
+ * that succeeded are deleted again before the error is rethrown.
+ */
 async function resolvePhotos(store: ItemStore, itemId: string, drafts: PhotoDraft[]) {
-  const uploaded: Photo[] = [];
-  const photos = await Promise.all(
-    drafts.map(async (d) => {
-      if ("photo" in d) return d.photo;
-      const photo = await uploadPhoto(store, itemId, d.blob);
-      uploaded.push(photo);
-      return photo;
-    })
+  const settled = await Promise.allSettled(
+    drafts.map(async (d) => ("photo" in d ? { photo: d.photo, isNew: false } : { photo: await uploadPhoto(store, itemId, d.blob), isNew: true }))
   );
+  const uploaded = settled.flatMap((s) => (s.status === "fulfilled" && s.value.isNew ? [s.value.photo] : []));
+  const failed = settled.find((s): s is PromiseRejectedResult => s.status === "rejected");
+  if (failed) {
+    await deletePhotos(store, uploaded).catch(() => {});
+    throw failed.reason;
+  }
+  const photos = settled.map((s) => (s as PromiseFulfilledResult<{ photo: Photo }>).value.photo);
   return { photos, uploaded };
 }
 
@@ -169,7 +180,8 @@ const BATCH_LIMIT = 500;
 /**
  * Permanently deletes an Item, its Interests and its photos. The Item and
  * the first Interests go in one batch; rules let Estate Admins delete
- * Interests whose Item is gone, so any beyond one batch follow.
+ * Interests whose Item is gone, so any beyond one batch follow, and so do
+ * any a Member added between the query and the delete.
  */
 export async function deleteItem(store: ItemStore, item: { id: string; photos: Photo[] }): Promise<void> {
   const interests = (await getDocs(interestsOf(store, item.id))).docs.map((d) => d.ref);
@@ -177,12 +189,18 @@ export async function deleteItem(store: ItemStore, item: { id: string; photos: P
   first.delete(doc(store.db, "estates", store.estateId, "items", item.id));
   for (const r of interests.slice(0, BATCH_LIMIT - 1)) first.delete(r);
   await first.commit();
-  for (let i = BATCH_LIMIT - 1; i < interests.length; i += BATCH_LIMIT) {
+  await deleteRefs(store, interests.slice(BATCH_LIMIT - 1));
+  // Rules refuse new Interests once the Item is gone, so one more pass catches any late ones.
+  await deleteRefs(store, (await getDocs(interestsOf(store, item.id))).docs.map((d) => d.ref));
+  await deletePhotos(store, item.photos);
+}
+
+async function deleteRefs(store: ItemStore, refs: DocumentReference[]): Promise<void> {
+  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
     const batch = writeBatch(store.db);
-    for (const r of interests.slice(i, i + BATCH_LIMIT)) batch.delete(r);
+    for (const r of refs.slice(i, i + BATCH_LIMIT)) batch.delete(r);
     await batch.commit();
   }
-  await deletePhotos(store, item.photos);
 }
 
 export type ListName = "categories" | "locations";
