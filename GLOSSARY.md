@@ -5,7 +5,7 @@ A place where family members browse the belongings left by a loved one and say w
 ## Language
 
 **Estate**:
-One person's set of belongings, shared with an invited group of people who may claim them. The app hosts many Estates; Portia's is the first.
+One person's set of belongings, shared with an invited group of people who may ask to receive them. The app hosts many Estates; Portia's is the first.
 _Avoid_: Tenant, collection, family, org
 
 **Member**:
@@ -25,7 +25,7 @@ An Estate Admin's offer of membership in one Estate to an email address, with a 
 _Avoid_: Invitation link, join code
 
 **Item**:
-One belonging in an Estate that Members can view and claim.
+One belonging in an Estate that Members can view and register Interest in.
 _Avoid_: Heirloom, memento, record
 
 **Category**:
@@ -43,3 +43,15 @@ _Avoid_: Item ID, record ID
 **Interest**:
 A Member's statement that they would like to receive a particular Item.
 _Avoid_: Claim, request, bid
+
+**Family Group**:
+A named group of Members within one Estate, defined by its Estate Admins, that Items are distributed to as a unit. In Portia's Estate, each of her children headed one.
+_Avoid_: Household, branch, team
+
+**Distribution**:
+The step, once Interests are in, of deciding which Family Group receives each Item.
+_Avoid_: Allocation, assignment
+
+**Recipient**:
+A Family Group an Item is given to in Distribution. An Item can have several Recipients (shared) or none.
+_Avoid_: Winner, owner
