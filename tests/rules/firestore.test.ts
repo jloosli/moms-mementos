@@ -57,7 +57,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'estates/portia/categories/kitchen'), { name: 'Kitchen' })
     await setDoc(doc(db, 'estates/portia/locations/attic'), { name: 'Attic' })
     await setDoc(doc(db, 'estates/portia/familyGroups/smith'), { name: 'Smith' })
-    await setDoc(doc(db, 'estates/portia/invites/new@example.com'), { role: 'member' })
+    await setDoc(doc(db, 'estates/portia/invites/new@example.com'), { email: 'new@example.com', role: 'member', invitedBy: 'admin', createdAt: new Date() })
     await setDoc(doc(db, 'estates/portia/interests/alice_item1'), { uid: 'alice', itemId: 'item1', email: 'alice@example.com', displayName: 'alice', createdAt: new Date() })
     await setDoc(doc(db, 'estates/closed/interests/alice_item1'), { uid: 'alice', itemId: 'item1', email: 'alice@example.com', displayName: 'alice', createdAt: new Date() })
     await setDoc(doc(db, 'users/alice'), { email: 'alice@example.com', displayName: 'alice' })
@@ -160,15 +160,19 @@ describe('items and lists', () => {
 })
 
 describe('invites', () => {
-  it('can be read and written by an Estate Admin', async () => {
+  it('can be read, created and deleted by an Estate Admin', async () => {
     await assertSucceeds(getDocs(collection(as('admin'), 'estates/portia/invites')))
-    await assertSucceeds(setDoc(doc(as('admin'), 'estates/portia/invites/x@example.com'), { role: 'member' }))
+    await assertSucceeds(
+      setDoc(doc(as('admin'), 'estates/portia/invites/x@example.com'), { email: 'x@example.com', role: 'member', invitedBy: 'admin', createdAt: serverTimestamp() }),
+    )
     await assertSucceeds(deleteDoc(doc(as('admin'), 'estates/portia/invites/new@example.com')))
   })
 
   it('cannot be read or written by a Member', async () => {
     await assertFails(getDoc(doc(as('alice'), 'estates/portia/invites/new@example.com')))
-    await assertFails(setDoc(doc(as('alice'), 'estates/portia/invites/x@example.com'), { role: 'estateAdmin' }))
+    await assertFails(
+      setDoc(doc(as('alice'), 'estates/portia/invites/x@example.com'), { email: 'x@example.com', role: 'estateAdmin', invitedBy: 'alice', createdAt: serverTimestamp() }),
+    )
   })
 })
 

@@ -62,8 +62,18 @@ service cloud.firestore {
         allow read: if isMember(estateId);
         allow write: if isEstateAdmin(estateId);
       }
+      // Invites are keyed by the lower-cased address. Estate Admins create,
+      // read and revoke them; the acceptInvites Cloud Function turns them into
+      // member records. They are never edited: revoke and re-invite instead.
       match /invites/{email} {
-        allow read, write: if isEstateAdmin(estateId);
+        allow read, delete: if isEstateAdmin(estateId);
+        allow create: if isEstateAdmin(estateId) &&
+          request.resource.data.keys().hasOnly(['email', 'role', 'invitedBy', 'createdAt']) &&
+          request.resource.data.email == email &&
+          email == email.lower() &&
+          request.resource.data.role in ['member', 'estateAdmin'] &&
+          request.resource.data.invitedBy == request.auth.uid &&
+          request.resource.data.createdAt == request.time;
       }
 
       // Interest IDs are {uid}_{itemId}. Members manage only their own, and
