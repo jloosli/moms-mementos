@@ -1,7 +1,8 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { initializeFirestore } from "firebase/firestore";
-import { getFunctions } from "firebase/functions";
+import { connectAuthEmulator, getAuth, GoogleAuthProvider } from "firebase/auth";
+import { connectFirestoreEmulator, initializeFirestore } from "firebase/firestore";
+import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyArsjlORQY16tdZO8OaPemCMt5r9o7-r3A",
@@ -17,3 +18,13 @@ export const auth = getAuth(app);
 export const db = initializeFirestore(app, {}, "default");
 export const googleProvider = new GoogleAuthProvider();
 export const functions = getFunctions(app);
+export const storage = getStorage(app);
+
+// `VITE_USE_EMULATORS=true npm run dev` runs the app against local emulators
+// on their default ports, e.g. with data seeded by scripts/migrate-to-estates.
+if (import.meta.env.VITE_USE_EMULATORS === "true") {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  connectStorageEmulator(storage, "127.0.0.1", 9199);
+  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+}
