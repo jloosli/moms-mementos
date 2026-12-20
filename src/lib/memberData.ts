@@ -12,6 +12,8 @@ import type { Role } from "./estates";
 /** The signed-in person's own membership of one Estate. */
 export interface Membership {
   role: Role;
+  /** Their Family Group, or null when ungrouped. */
+  familyGroupId: string | null;
 }
 
 /** How many Interests the signed-in Member has in an Estate. */
@@ -37,7 +39,14 @@ export function watchMyMembership(
     doc(db, "estates", estateId, "members", uid),
     (snap) => {
       const data = snap.data();
-      onChange(data ? { role: data.role === "estateAdmin" ? "estateAdmin" : "member" } : null);
+      onChange(
+        data
+          ? {
+              role: data.role === "estateAdmin" ? "estateAdmin" : "member",
+              familyGroupId: typeof data.familyGroupId === "string" ? data.familyGroupId : null,
+            }
+          : null,
+      );
     },
     onError,
   );

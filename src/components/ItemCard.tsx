@@ -10,6 +10,8 @@ interface ItemCardProps {
   onToggleInterest: (itemId: string) => void;
   /** Shown to Estate Admins: opens the Item form. */
   onEdit?: (item: GalleryItem) => void;
+  /** The Distribution result ("Given to the ___ Family Group", "Shared", "Not given"), if any. */
+  distributionLabel?: string | null;
 }
 
 const categoryColors: Record<string, string> = {
@@ -31,6 +33,7 @@ export default function ItemCard({
   interestsOpen,
   onToggleInterest,
   onEdit,
+  distributionLabel,
 }: ItemCardProps) {
   const colorClass = categoryColors[categoryName] || categoryColors.Other;
   const images = item.photos.map((p) => p.url);
@@ -124,6 +127,15 @@ export default function ItemCard({
               className={`text-xs px-2 py-0.5 rounded-full font-medium ${colorClass}`}
             >
               {categoryName}
+            </span>
+          )}
+          {distributionLabel && (
+            <span
+              className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                item.distribution.status === "given" ? "bg-emerald-100 text-emerald-800" : "bg-gray-200 text-gray-700"
+              }`}
+            >
+              {distributionLabel}
             </span>
           )}
           {locationName && (

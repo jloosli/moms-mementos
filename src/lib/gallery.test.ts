@@ -10,13 +10,14 @@ const item = (id: string, number: number, title: string, extra: Partial<GalleryI
   categoryId: null,
   locationId: null,
   createdAtMs: number * 1000,
+  distribution: { status: 'undecided', recipientFamilyGroupIds: [] },
   ...extra,
 })
 
 const items = [
   item('a', 1, 'Teapot', { categoryId: 'kitchen', locationId: 'attic' }),
-  item('b', 2, 'Clock', { categoryId: 'decor', locationId: 'den' }),
-  item('c', 12, 'Armchair', { categoryId: null, locationId: 'attic' }),
+  item('b', 2, 'Clock', { categoryId: 'decor', locationId: 'den', distribution: { status: 'given', recipientFamilyGroupIds: ['smith', 'jones'] } }),
+  item('c', 12, 'Armchair', { categoryId: null, locationId: 'attic', distribution: { status: 'given', recipientFamilyGroupIds: ['jones'] } }),
   item('d', 21, 'Blue teacup', { categoryId: 'kitchen', locationId: null }),
 ]
 const lists = {
@@ -29,10 +30,11 @@ const view = (over: Partial<GalleryView> = {}): GalleryView => ({
   locationId: '',
   sort: 'title-asc',
   onlyMine: false,
+  givenToMyGroup: false,
   ...over,
 })
-const ids = (v: GalleryView, interested = new Set<string>()) =>
-  filterAndSortItems(items, v, lists, interested).map((i) => i.id)
+const ids = (v: GalleryView, interested = new Set<string>(), myFamilyGroupId: string | null = null) =>
+  filterAndSortItems(items, v, lists, interested, myFamilyGroupId).map((i) => i.id)
 
 describe('filterAndSortItems', () => {
   it('sorts by title A-Z by default', () => {
@@ -62,5 +64,14 @@ describe('filterAndSortItems', () => {
     expect(ids(view({ categoryId: 'kitchen' }))).toEqual(['d', 'a'])
     expect(ids(view({ locationId: 'attic' }))).toEqual(['c', 'a'])
     expect(ids(view({ onlyMine: true }), new Set(['b', 'c']))).toEqual(['c', 'b'])
+  })
+
+  it('"Given to my Family Group" shows the Items given (or shared) to the Member\'s group', () => {
+    expect(ids(view({ givenToMyGroup: true }), new Set(), 'jones')).toEqual(['c', 'b'])
+    expect(ids(view({ givenToMyGroup: true }), new Set(), 'smith')).toEqual(['b'])
+  })
+
+  it('"Given to my Family Group" shows nothing to a Member in no group', () => {
+    expect(ids(view({ givenToMyGroup: true }), new Set(), null)).toEqual([])
   })
 })

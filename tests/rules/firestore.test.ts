@@ -165,7 +165,7 @@ describe('items and lists', () => {
   it('can be written by an Estate Admin', async () => {
     const db = as('admin')
     await assertSucceeds(createItem(db, 'item2', 2))
-    await assertSucceeds(updateDoc(doc(db, 'estates/portia/items/item1'), { distributionStatus: 'given' }))
+    await assertSucceeds(updateDoc(doc(db, 'estates/portia/items/item1'), { distributionStatus: 'given', recipientFamilyGroupIds: ['smith'] }))
     await assertSucceeds(setDoc(doc(db, 'estates/portia/categories/books'), { name: 'Books' }))
     await assertSucceeds(setDoc(doc(db, 'estates/portia/locations/den'), { name: 'Den' }))
     await assertSucceeds(setDoc(doc(db, 'estates/portia/familyGroups/jones'), { name: 'Jones' }))

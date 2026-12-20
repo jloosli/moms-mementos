@@ -1,3 +1,5 @@
+import type { Distribution } from "./distribution";
+
 export interface Photo {
   path: string;
   url: string;
@@ -13,6 +15,7 @@ export interface GalleryItem {
   categoryId: string | null;
   locationId: string | null;
   createdAtMs: number;
+  distribution: Distribution;
 }
 
 export type GallerySort = "title-asc" | "title-desc" | "category" | "location" | "newest";
@@ -23,6 +26,8 @@ export interface GalleryView {
   locationId: string;
   sort: GallerySort;
   onlyMine: boolean;
+  /** Only Items given (or shared) to the Member's own Family Group. */
+  givenToMyGroup: boolean;
 }
 
 /** The Estate's Category and Location lists, as id -> name. */
@@ -40,6 +45,10 @@ export function matchesSearch(item: { title: string; number: number }, search: s
   return item.title.toLowerCase().includes(q);
 }
 
+function isGivenTo(item: GalleryItem, groupId: string | null): boolean {
+  return groupId !== null && item.distribution.status === "given" && item.distribution.recipientFamilyGroupIds.includes(groupId);
+}
+
 function byName(a: string | undefined, b: string | undefined): number {
   if (a === b) return 0;
   if (a === undefined) return 1;
@@ -52,6 +61,7 @@ export function filterAndSortItems(
   view: GalleryView,
   lists: EstateLists,
   interestedItemIds: Set<string>,
+  myFamilyGroupId: string | null = null,
 ): GalleryItem[] {
   const categoryName = (i: GalleryItem) => (i.categoryId ? lists.categories[i.categoryId] : undefined);
   const locationName = (i: GalleryItem) => (i.locationId ? lists.locations[i.locationId] : undefined);
@@ -62,7 +72,8 @@ export function filterAndSortItems(
       matchesSearch(i, view.search) &&
       (!view.categoryId || i.categoryId === view.categoryId) &&
       (!view.locationId || i.locationId === view.locationId) &&
-      (!view.onlyMine || interestedItemIds.has(i.id)),
+      (!view.onlyMine || interestedItemIds.has(i.id)) &&
+      (!view.givenToMyGroup || isGivenTo(i, myFamilyGroupId)),
   );
 
   return result.sort((a, b) => {

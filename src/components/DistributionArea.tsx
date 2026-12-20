@@ -1,0 +1,212 @@
+import { useMemo, useState } from "react";
+import type { MyEstate } from "../lib/estates";
+import { db } from "../lib/firebase";
+import type { InterestRecord } from "../lib/adminInterests";
+import { NOT_GIVEN, UNDECIDED, toggleRecipient, type Distribution, type DistributionStatus } from "../lib/distribution";
+import { setDistribution } from "../lib/distributionData";
+import {
+  DEFAULT_DISTRIBUTION_FILTER,
+  NO_FAMILY_GROUP,
+  STATUS_LABEL,
+  distributionCsv,
+  distributionRows,
+  familyGroupFilterOptions,
+  filterDistributionRows,
+  recipientNames,
+  type DistributionFilter,
+  type DistributionRow,
+} from "../lib/distributionTable";
+import type { EstateLists, GalleryItem } from "../lib/gallery";
+import { useMembersAndInvites } from "../lib/memberHooks";
+import { familyGroupOptions } from "../lib/members";
+
+const selectClass = "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white";
+const byName = (entries: Record<string, string>) => Object.entries(entries).sort((a, b) => a[1].localeCompare(b[1]));
+const names = (interests: InterestRecord[] | undefined) => (interests ?? []).map((i) => i.displayName || i.email);
+
+/**
+ * Distribution on the Estate admin page: one table of Items, a column per
+ * Family Group listing its interested Members (plus No Family Group), with
+ * Recipients ticked inline or the Item marked Not given. Also the CSV export.
+ */
+export default function DistributionArea({
+  estate,
+  items,
+  lists,
+  interests,
+  groups,
+}: {
+  estate: MyEstate;
+  items: GalleryItem[];
+  lists: EstateLists;
+  interests: InterestRecord[];
+  groups: Record<string, string>;
+}) {
+  const { members } = useMembersAndInvites(estate.id);
+  const memberGroups = useMemo(() => new Map(members.map((m) => [m.uid, m.familyGroupId ?? null])), [members]);
+  const rows = useMemo(() => distributionRows(items, interests, memberGroups, groups), [items, interests, memberGroups, groups]);
+  const [filter, setFilter] = useState<DistributionFilter>(DEFAULT_DISTRIBUTION_FILTER);
+  const shown = useMemo(() => filterDistributionRows(rows, filter), [rows, filter]);
+  const columns = useMemo(() => familyGroupOptions(groups), [groups]);
+  const groupFilter = useMemo(() => familyGroupFilterOptions(rows, groups), [rows, groups]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const update = (patch: Partial<DistributionFilter>) => setFilter((f) => ({ ...f, ...patch }));
+
+  async function record(row: DistributionRow, next: Distribution) {
+    setPendingId(row.item.id);
+    setError(null);
+    try {
+      await setDistribution({ db, estateId: estate.id }, row.item.id, next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the Distribution.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  function exportCsv() {
+    const csv = distributionCsv(rows, lists, groups);
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${estate.slug}-distribution.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <section className="mt-10">
+      <h3 className="text-xl font-bold text-gray-900 mb-3">Distribution</h3>
+      {estate.interestsOpen && (
+        <div className="mb-4 px-4 py-2 rounded-lg text-sm bg-amber-50 text-amber-900 border border-amber-200">
+          Interests are still open, so Members can still add or remove them. You can record Distribution anyway.
+        </div>
+      )}
+      {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+
+      <div className="flex flex-wrap gap-3 mb-4 items-center">
+        <select aria-label="Category" value={filter.categoryId} onChange={(e) => update({ categoryId: e.target.value })} className={selectClass}>
+          <option value="">All Categories</option>
+          {byName(lists.categories).map(([id, name]) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </select>
+        <select aria-label="Location" value={filter.locationId} onChange={(e) => update({ locationId: e.target.value })} className={selectClass}>
+          <option value="">All Locations</option>
+          {byName(lists.locations).map(([id, name]) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Status"
+          value={filter.status}
+          onChange={(e) => update({ status: e.target.value as DistributionStatus | "" })}
+          className={selectClass}
+        >
+          <option value="">All statuses</option>
+          {(Object.keys(STATUS_LABEL) as DistributionStatus[]).map((s) => (
+            <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Family Group"
+          value={filter.familyGroupId}
+          onChange={(e) => update({ familyGroupId: e.target.value })}
+          className={selectClass}
+        >
+          <option value="">All Family Groups</option>
+          {groupFilter.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name} ({g.wanted} wanted, {g.received} received)
+            </option>
+          ))}
+        </select>
+        <button
+          onClick={exportCsv}
+          className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
+        >
+          Export CSV
+        </button>
+      </div>
+
+      <div className="bg-white rounded-lg border overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-gray-50 border-b">
+            <tr>
+              <th className="px-3 py-3 font-medium text-gray-700">Item</th>
+              <th className="px-3 py-3 font-medium text-gray-700 text-center">Interests</th>
+              {columns.map((g) => (
+                <th key={g.id} className="px-3 py-3 font-medium text-gray-700">{g.name}</th>
+              ))}
+              <th className="px-3 py-3 font-medium text-gray-700">No Family Group</th>
+              <th className="px-3 py-3 font-medium text-gray-700">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={columns.length + 4} className="px-3 py-6 text-center text-gray-500">
+                  No Items match.
+                </td>
+              </tr>
+            )}
+            {shown.map((row) => {
+              const { item } = row;
+              const d = item.distribution;
+              const busy = pendingId === item.id;
+              return (
+                <tr key={item.id} className="align-top">
+                  <td className="px-3 py-3 text-gray-900">
+                    <span className="text-gray-500 mr-1">#{item.number}</span>
+                    {item.title}
+                  </td>
+                  <td className="px-3 py-3 text-center text-gray-600">{row.interestCount}</td>
+                  {columns.map((g) => {
+                    const ticked = d.status === "given" && d.recipientFamilyGroupIds.includes(g.id);
+                    return (
+                      <td key={g.id} className={`px-3 py-3 ${ticked ? "bg-emerald-50" : ""}`}>
+                        <label className="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer mb-1">
+                          <input
+                            type="checkbox"
+                            checked={ticked}
+                            disabled={busy}
+                            onChange={(e) => record(row, toggleRecipient(d, g.id, e.target.checked))}
+                            aria-label={`Give #${item.number} ${item.title} to ${g.name}`}
+                          />
+                          Recipient
+                        </label>
+                        <div className="text-gray-600">{names(row.interestedByGroup.get(g.id)).join(", ")}</div>
+                      </td>
+                    );
+                  })}
+                  <td className="px-3 py-3 text-gray-600">{names(row.interestedByGroup.get(NO_FAMILY_GROUP)).join(", ")}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">
+                    <div className="text-gray-800 mb-1">
+                      {d.status === "given"
+                        ? `${d.recipientFamilyGroupIds.length > 1 ? "Shared" : "Given"}: ${recipientNames(d, groups).join(", ")}`
+                        : STATUS_LABEL[d.status]}
+                    </div>
+                    <div className="flex gap-2 text-xs">
+                      {d.status !== "notGiven" && (
+                        <button onClick={() => record(row, NOT_GIVEN)} disabled={busy} className="text-purple-700 hover:underline cursor-pointer disabled:opacity-50">
+                          Not given
+                        </button>
+                      )}
+                      {d.status !== "undecided" && (
+                        <button onClick={() => record(row, UNDECIDED)} disabled={busy} className="text-purple-700 hover:underline cursor-pointer disabled:opacity-50">
+                          Undecided
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

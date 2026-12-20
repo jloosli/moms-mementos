@@ -3,7 +3,8 @@ import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { useCurrentEstate } from "./EstateLayout";
-import { useEstateItems, useEstateLists, useMyInterestItemIds } from "../lib/estateHooks";
+import { useEstateItems, useEstateLists, useFamilyGroups, useMyInterestItemIds } from "../lib/estateHooks";
+import { distributionLabel } from "../lib/distribution";
 import { filterAndSortItems, type GalleryItem, type GallerySort, type GalleryView } from "../lib/gallery";
 import Header from "../components/Header";
 import ItemCard from "../components/ItemCard";
@@ -18,6 +19,8 @@ export default function GalleryPage() {
   const estate = useCurrentEstate();
   const { items, loading } = useEstateItems(estate.id);
   const lists = useEstateLists(estate.id);
+  const groups = useFamilyGroups(estate.id);
+  const myFamilyGroupId = estate.familyGroupId ?? null;
   const { ids: interestedItemIds } = useMyInterestItemIds(estate.id, user!.uid);
   const [view, setView] = useState<GalleryView>({
     search: "",
@@ -25,6 +28,7 @@ export default function GalleryPage() {
     locationId: "",
     sort: "title-asc",
     onlyMine: false,
+    givenToMyGroup: false,
   });
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [editing, setEditing] = useState<GalleryItem | null>(null);
@@ -32,8 +36,8 @@ export default function GalleryPage() {
   const update = (patch: Partial<GalleryView>) => setView((v) => ({ ...v, ...patch }));
 
   const shown = useMemo(
-    () => filterAndSortItems(items, view, lists, interestedItemIds),
-    [items, view, lists, interestedItemIds]
+    () => filterAndSortItems(items, view, lists, interestedItemIds, myFamilyGroupId),
+    [items, view, lists, interestedItemIds, myFamilyGroupId]
   );
   const byName = (entries: Record<string, string>) =>
     Object.entries(entries).sort((a, b) => a[1].localeCompare(b[1]));
@@ -123,6 +127,19 @@ export default function GalleryPage() {
             />
             My interests only
           </label>
+          <label
+            className={`flex items-center gap-2 text-sm whitespace-nowrap ${myFamilyGroupId ? "text-gray-700 cursor-pointer" : "text-gray-400"}`}
+            title={myFamilyGroupId ? undefined : "You aren't in a Family Group"}
+          >
+            <input
+              type="checkbox"
+              checked={view.givenToMyGroup}
+              disabled={!myFamilyGroupId && !view.givenToMyGroup}
+              onChange={(e) => update({ givenToMyGroup: e.target.checked })}
+              className="w-4 h-4 text-purple-600 rounded border-gray-300 focus:ring-purple-500"
+            />
+            Given to my Family Group
+          </label>
         </div>
 
         {loading ? (
@@ -143,6 +160,7 @@ export default function GalleryPage() {
                   interestsOpen={estate.interestsOpen}
                   onToggleInterest={toggleInterest}
                   onEdit={isEstateAdmin ? setEditing : undefined}
+                  distributionLabel={distributionLabel(item.distribution, groups)}
                 />
               ))}
             </div>
