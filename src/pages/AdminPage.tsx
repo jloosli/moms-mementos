@@ -4,6 +4,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import Header from "../components/Header";
 import ItemForm from "../components/ItemForm";
+import BatchAddForm from "../components/BatchAddForm";
 import ListsManager from "../components/ListsManager";
 import EstateSettingsForm from "../components/EstateSettingsForm";
 import MembersArea from "../components/MembersArea";
@@ -30,6 +31,7 @@ function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   // null: closed; "new": Add Item; otherwise the Item being edited.
   const [editing, setEditing] = useState<GalleryItem | "new" | null>(null);
+  const [batchAdding, setBatchAdding] = useState(false);
 
   useEffect(() => {
     getDocs(collection(db, "estates", estate.id, "interests"))
@@ -146,6 +148,12 @@ function AdminDashboard() {
             Add Item
           </button>
           <button
+            onClick={() => setBatchAdding(true)}
+            className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
+          >
+            Batch add
+          </button>
+          <button
             onClick={exportCsv}
             className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
           >
@@ -245,6 +253,7 @@ function AdminDashboard() {
           onClose={() => setEditing(null)}
         />
       )}
+      {batchAdding && <BatchAddForm estateId={estate.id} lists={lists} onClose={() => setBatchAdding(false)} />}
     </div>
   );
 }
