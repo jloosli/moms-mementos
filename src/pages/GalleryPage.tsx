@@ -9,6 +9,8 @@ import { filterAndSortItems, type GalleryItem, type GallerySort, type GalleryVie
 import Header from "../components/Header";
 import ItemCard from "../components/ItemCard";
 import ItemForm from "../components/ItemForm";
+import { byName } from "../lib/names";
+import { interestId } from "../lib/interests";
 
 const selectClass =
   "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-500";
@@ -39,11 +41,9 @@ export default function GalleryPage() {
     () => filterAndSortItems(items, view, lists, interestedItemIds, myFamilyGroupId),
     [items, view, lists, interestedItemIds, myFamilyGroupId]
   );
-  const byName = (entries: Record<string, string>) =>
-    Object.entries(entries).sort((a, b) => a[1].localeCompare(b[1]));
 
   async function toggleInterest(itemId: string) {
-    const ref = doc(db, "estates", estate.id, "interests", `${user!.uid}_${itemId}`);
+    const ref = doc(db, "estates", estate.id, "interests", interestId(user!.uid, itemId));
     setToggleError(null);
     try {
       if (interestedItemIds.has(itemId)) {
@@ -97,7 +97,7 @@ export default function GalleryPage() {
           />
           <select value={view.categoryId} onChange={(e) => update({ categoryId: e.target.value })} className={selectClass}>
             <option value="">All Categories</option>
-            {byName(lists.categories).map(([id, name]) => (
+            {byName(lists.categories).map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -105,7 +105,7 @@ export default function GalleryPage() {
           </select>
           <select value={view.locationId} onChange={(e) => update({ locationId: e.target.value })} className={selectClass}>
             <option value="">All Locations</option>
-            {byName(lists.locations).map(([id, name]) => (
+            {byName(lists.locations).map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>

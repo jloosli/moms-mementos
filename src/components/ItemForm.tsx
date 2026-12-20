@@ -11,6 +11,7 @@ import {
 } from "../lib/itemAdmin";
 import { itemStore } from "../lib/itemStore";
 import { movePhoto, resizeToJpeg } from "../lib/photoDrafts";
+import { byName, type NamesById } from "../lib/names";
 
 interface PhotoEntry {
   key: string;
@@ -212,7 +213,7 @@ function ListPicker({
 }: {
   label: string;
   list: ListName;
-  entries: Record<string, string>;
+  entries: NamesById;
   value: string;
   onChange: (id: string) => void;
   estateId: string;
@@ -220,7 +221,7 @@ function ListPicker({
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const sorted = Object.entries(entries).sort((a, b) => a[1].localeCompare(b[1]));
+  const sorted = byName(entries);
 
   async function add() {
     setError(null);
@@ -250,7 +251,7 @@ function ListPicker({
           className={inputClass + " bg-white"}
         >
           <option value="">None</option>
-          {sorted.map(([id, n]) => (
+          {sorted.map(({ id, name: n }) => (
             <option key={id} value={id}>
               {n}
             </option>

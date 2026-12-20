@@ -58,12 +58,6 @@ export function membersPerFamilyGroup(rows: MemberRow[]): Map<string, number> {
   return counts;
 }
 
-/** Family Groups (ID -> name) for a picker, by name. */
-export function familyGroupOptions(groups: Record<string, string>): { id: string; name: string }[] {
-  return Object.entries(groups)
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-}
 
 /** Interests per Member uid. */
 export function interestCountsByUid(interests: { uid: string }[]): Map<string, number> {

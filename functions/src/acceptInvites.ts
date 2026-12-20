@@ -1,4 +1,5 @@
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
+import { toRole } from "./role";
 
 /** The signed-in person calling acceptInvites, from their ID token. */
 export interface Caller {
@@ -26,7 +27,7 @@ export async function acceptInvites(db: Firestore, caller: Caller): Promise<{ jo
       if (!estate || estate.parent.id !== "estates") continue;
       const member = estate.collection("members").doc(caller.uid);
       const [estateSnap, memberSnap] = await Promise.all([tx.get(estate), tx.get(member)]);
-      const role = invite.get("role") === "estateAdmin" ? "estateAdmin" : "member";
+      const role = toRole(invite.get("role"));
       plans.push({ invite: invite.ref, member, role, join: estateSnap.exists && !memberSnap.exists });
     }
     for (const p of plans) {

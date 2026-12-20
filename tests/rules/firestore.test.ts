@@ -62,7 +62,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'estates/portia/interests/alice_item1'), { uid: 'alice', itemId: 'item1', email: 'alice@example.com', displayName: 'alice', createdAt: new Date() })
     await setDoc(doc(db, 'estates/closed/interests/alice_item1'), { uid: 'alice', itemId: 'item1', email: 'alice@example.com', displayName: 'alice', createdAt: new Date() })
     await setDoc(doc(db, 'users/alice'), { email: 'alice@example.com', displayName: 'alice' })
-    // Old single-tenant data, still present until the cut-over deletes it.
+    // Old pre-Estate data, still present until the cut-over deletes it.
     await setDoc(doc(db, 'items/old1'), { title: 'Old' })
     await setDoc(doc(db, 'interests/old1'), { userId: 'alice', itemId: 'old1' })
   })

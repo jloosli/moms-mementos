@@ -63,6 +63,11 @@ describe('filterDistributionRows', () => {
     expect(numbers({ status: '', familyGroupId: 'smith' })).toEqual([1, 2])
     expect(numbers({ status: '', familyGroupId: 'jones' })).toEqual([2, 3])
   })
+  it('keeps just-edited (pinned) Items visible even when they no longer match', () => {
+    // Clock (b) and Rug (c) are Given; the default filter shows only Undecided.
+    const shown = filterDistributionRows(rows, DEFAULT_DISTRIBUTION_FILTER, new Set(['b']))
+    expect(shown.map((r) => r.item.number)).toEqual([1, 2])
+  })
 })
 
 describe('familyGroupFilterOptions', () => {

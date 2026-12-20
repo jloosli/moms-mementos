@@ -1,6 +1,7 @@
-import { deleteDoc, doc, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
+import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import type { Role } from "./estates";
 import { inviteEmailError, normalizeEmail } from "./invites";
+import type { EstateRef } from "./estateRef";
 
 /** A pending Invite as Estate Admins see it in the Members area. */
 export interface PendingInvite {
@@ -14,8 +15,7 @@ export interface PendingInvite {
  * existing Invite (revoke it first). Resolves the stored address.
  */
 export async function createInvite(
-  db: Firestore,
-  estateId: string,
+  { db, estateId }: EstateRef,
   invite: { email: string; role: Role; invitedBy: string },
 ): Promise<string> {
   const email = normalizeEmail(invite.email);
@@ -31,6 +31,6 @@ export async function createInvite(
 }
 
 /** Revokes a pending Invite; it no longer grants access. */
-export async function revokeInvite(db: Firestore, estateId: string, email: string): Promise<void> {
+export async function revokeInvite({ db, estateId }: EstateRef, email: string): Promise<void> {
   await deleteDoc(doc(db, "estates", estateId, "invites", normalizeEmail(email)));
 }

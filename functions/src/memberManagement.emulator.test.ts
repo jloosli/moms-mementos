@@ -6,9 +6,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { changeMemberRole, leaveEstate, removeMember } from "./memberManagement";
+import { DATABASE_ID as DATABASE } from "./databaseId";
 
 const PROJECT = "demo-moms-mementos";
-const DATABASE = "default";
 const app = initializeApp({ projectId: PROJECT }, "member-management-test");
 const db = getFirestore(app, DATABASE);
 

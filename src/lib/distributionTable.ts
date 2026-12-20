@@ -1,8 +1,8 @@
 import type { AdminItem, InterestRecord } from "./adminInterests";
 import { memberLabel } from "./adminInterests";
-import type { Distribution, DistributionStatus } from "./distribution";
+import { isRecipient, type Distribution, type DistributionStatus } from "./distribution";
 import type { EstateLists } from "./gallery";
-import { familyGroupOptions } from "./members";
+import { byName, type NamesById } from "./names";
 
 /** The interestedByGroup key for Members in no (existing) Family Group. */
 export const NO_FAMILY_GROUP = "";
@@ -28,7 +28,7 @@ export function distributionRows(
   items: DistributionItem[],
   interests: InterestRecord[],
   memberGroups: Map<string, string | null>,
-  groups: Record<string, string>,
+  groups: NamesById,
 ): DistributionRow[] {
   const rows = new Map<string, DistributionRow>(
     items.map((item) => [item.id, { item, interestCount: 0, interestedByGroup: new Map() }]),
@@ -64,11 +64,21 @@ export const DEFAULT_DISTRIBUTION_FILTER: DistributionFilter = {
 
 const wantedBy = (row: DistributionRow, groupId: string) => (row.interestedByGroup.get(groupId)?.length ?? 0) > 0;
 const receivedBy = (row: DistributionRow, groupId: string) =>
-  row.item.distribution.status === "given" && row.item.distribution.recipientFamilyGroupIds.includes(groupId);
+  isRecipient(row.item.distribution, groupId);
 
-export function filterDistributionRows(rows: DistributionRow[], filter: DistributionFilter): DistributionRow[] {
+/**
+ * The rows matching the filter. Rows whose Item ID is in pinned stay visible
+ * whatever their status, so an Item the Estate Admin has just edited (e.g.
+ * ticked a first Recipient) doesn't vanish before they finish with it.
+ */
+export function filterDistributionRows(
+  rows: DistributionRow[],
+  filter: DistributionFilter,
+  pinned: ReadonlySet<string> = new Set(),
+): DistributionRow[] {
   return rows.filter(
     ({ item }, i) =>
+      pinned.has(item.id) ||
       (!filter.categoryId || item.categoryId === filter.categoryId) &&
       (!filter.locationId || item.locationId === filter.locationId) &&
       (!filter.status || item.distribution.status === filter.status) &&
@@ -79,9 +89,9 @@ export function filterDistributionRows(rows: DistributionRow[], filter: Distribu
 /** Family Group filter choices, by name, with how many Items each wanted and received. */
 export function familyGroupFilterOptions(
   rows: DistributionRow[],
-  groups: Record<string, string>,
+  groups: NamesById,
 ): { id: string; name: string; wanted: number; received: number }[] {
-  return familyGroupOptions(groups).map(({ id, name }) => ({
+  return byName(groups).map(({ id, name }) => ({
     id,
     name,
     wanted: rows.filter((r) => wantedBy(r, id)).length,
@@ -96,7 +106,7 @@ export const STATUS_LABEL: Record<DistributionStatus, string> = {
 };
 
 /** Recipient names, by name. */
-export function recipientNames(d: Distribution, groups: Record<string, string>): string[] {
+export function recipientNames(d: Distribution, groups: NamesById): string[] {
   if (d.status !== "given") return [];
   return d.recipientFamilyGroupIds
     .map((id) => groups[id] ?? "(deleted Family Group)")
@@ -108,8 +118,8 @@ export function recipientNames(d: Distribution, groups: Record<string, string>):
  * number, Title, Category, Location, Interest count, a column per Family
  * Group listing its interested Members, No Family Group, Status, Recipients.
  */
-export function distributionCsv(rows: DistributionRow[], lists: EstateLists, groups: Record<string, string>): string {
-  const columns = familyGroupOptions(groups);
+export function distributionCsv(rows: DistributionRow[], lists: EstateLists, groups: NamesById): string {
+  const columns = byName(groups);
   const members = (row: DistributionRow, key: string) => (row.interestedByGroup.get(key) ?? []).map(memberLabel).join("; ");
   const table = [
     ["Item number", "Title", "Category", "Location", "Interest count", ...columns.map((g) => g.name), "No Family Group", "Status", "Recipients"],

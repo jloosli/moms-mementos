@@ -21,7 +21,7 @@ export default function Header({ estate }: { estate?: MyEstate }) {
     if (!estate || !user) return;
     setLeaving(true);
     try {
-      const count = await countMyInterests(db, estate.id, user.uid);
+      const count = await countMyInterests({ db, estateId: estate.id }, user.uid);
       if (!window.confirm(leaveConfirmation(estate.name, count))) return;
       await leaveEstate(estate.id);
       await refresh();

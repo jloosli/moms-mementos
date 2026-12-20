@@ -11,6 +11,8 @@ import { db } from "./firebase";
 import type { EstateLists, GalleryItem, Photo } from "./gallery";
 import type { InterestRecord } from "./adminInterests";
 import { readDistribution } from "./distribution";
+import { toInterestRecord } from "./interests";
+import type { NamesById } from "./names";
 
 /** Turns an estates/{id}/items doc into the shape the app shows. */
 export function toGalleryItem(id: string, data: DocumentData): GalleryItem {
@@ -49,13 +51,13 @@ export function useEstateItems(estateId: string) {
 }
 
 function useNamedList(estateId: string, name: "categories" | "locations" | "familyGroups") {
-  const [state, setState] = useState<{ estateId: string; entries: Record<string, string> } | null>(null);
+  const [state, setState] = useState<{ estateId: string; entries: NamesById } | null>(null);
   useEffect(
     () =>
       onSnapshot(
         collection(db, "estates", estateId, name),
         (snap) => {
-          const entries: Record<string, string> = {};
+          const entries: NamesById = {};
           for (const d of snap.docs) entries[d.id] = String(d.data().name ?? "");
           setState({ estateId, entries });
         },
@@ -75,8 +77,24 @@ export function useEstateLists(estateId: string): EstateLists {
 }
 
 /** Live Family Groups of one Estate (ID -> name). */
-export function useFamilyGroups(estateId: string): Record<string, string> {
+export function useFamilyGroups(estateId: string): NamesById {
   return useNamedList(estateId, "familyGroups");
+}
+
+/**
+ * Watches the Interests of every Member of one Estate (Estate Admins only).
+ * Returns the unsubscribe.
+ */
+export function watchEstateInterests(
+  estateId: string,
+  onChange: (interests: InterestRecord[]) => void,
+  onError: (err: Error) => void,
+): () => void {
+  return onSnapshot(
+    collection(db, "estates", estateId, "interests"),
+    (snap) => onChange(snap.docs.map((d) => toInterestRecord(d.data()))),
+    onError,
+  );
 }
 
 /** Live Interests of every Member of one Estate (Estate Admins only). null while loading. */
@@ -84,21 +102,9 @@ export function useEstateInterests(estateId: string): InterestRecord[] | null {
   const [state, setState] = useState<{ estateId: string; interests: InterestRecord[] } | null>(null);
   useEffect(
     () =>
-      onSnapshot(
-        collection(db, "estates", estateId, "interests"),
-        (snap) =>
-          setState({
-            estateId,
-            interests: snap.docs.map((d) => {
-              const data = d.data();
-              return {
-                itemId: String(data.itemId ?? ""),
-                uid: String(data.uid ?? ""),
-                email: String(data.email ?? ""),
-                displayName: String(data.displayName ?? ""),
-              };
-            }),
-          }),
+      watchEstateInterests(
+        estateId,
+        (interests) => setState({ estateId, interests }),
         (err) => {
           console.error("Could not load Interests", err);
           setState({ estateId, interests: [] });

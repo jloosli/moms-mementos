@@ -7,7 +7,7 @@ import {
   where,
   type Firestore,
 } from "firebase/firestore";
-import type { MyEstate, Role } from "./estates";
+import { toRole, type MyEstate } from "./estates";
 
 /**
  * "Which Estates am I in?": a collection-group query on members where
@@ -26,7 +26,7 @@ export async function fetchMyEstates(db: Firestore, uid: string): Promise<MyEsta
         id: estateSnap.id,
         slug: String(data.slug ?? ""),
         name: String(data.name ?? ""),
-        role: (memberDoc.data().role === "estateAdmin" ? "estateAdmin" : "member") as Role,
+        role: toRole(memberDoc.data().role),
         interestsOpen: data.interestsOpen !== false,
         welcomeNote: typeof data.welcomeNote === "string" ? data.welcomeNote : "",
       };

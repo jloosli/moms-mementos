@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
+import type { InterestRecord } from "./adminInterests";
+import { watchEstateInterests } from "./estateHooks";
+import { toRole } from "./estates";
 import { db } from "./firebase";
 import type { PendingInvite } from "./inviteData";
 import { interestCountsByUid, type MemberRecord } from "./members";
@@ -8,7 +11,7 @@ import { interestCountsByUid, type MemberRecord } from "./members";
 export function useMembersAndInvites(estateId: string) {
   const [members, setMembers] = useState<MemberRecord[] | null>(null);
   const [invites, setInvites] = useState<PendingInvite[] | null>(null);
-  const [interests, setInterests] = useState<{ uid: string }[] | null>(null);
+  const [interests, setInterests] = useState<InterestRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,7 +26,7 @@ export function useMembersAndInvites(estateId: string) {
               uid: d.id,
               displayName: String(data.displayName ?? ""),
               email: String(data.email ?? ""),
-              role: data.role === "estateAdmin" ? "estateAdmin" : "member",
+              role: toRole(data.role),
               familyGroupId: typeof data.familyGroupId === "string" ? data.familyGroupId : null,
             };
           }),
@@ -36,16 +39,12 @@ export function useMembersAndInvites(estateId: string) {
         setInvites(
           snap.docs.map((d) => ({
             email: d.id,
-            role: d.data().role === "estateAdmin" ? "estateAdmin" : "member",
+            role: toRole(d.data().role),
           })),
         ),
       onError,
     );
-    const stopInterests = onSnapshot(
-      collection(db, "estates", estateId, "interests"),
-      (snap) => setInterests(snap.docs.map((d) => ({ uid: String(d.data().uid ?? "") }))),
-      onError,
-    );
+    const stopInterests = watchEstateInterests(estateId, setInterests, onError);
     return () => {
       stopMembers();
       stopInvites();

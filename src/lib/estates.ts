@@ -1,5 +1,10 @@
 export type Role = "member" | "estateAdmin";
 
+/** A stored role value as a Role: anything but "estateAdmin" counts as a Member. */
+export function toRole(value: unknown): Role {
+  return value === "estateAdmin" ? "estateAdmin" : "member";
+}
+
 /** An Estate the signed-in person is a Member of, with their role in it. */
 export interface MyEstate {
   id: string;

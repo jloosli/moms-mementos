@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// After the cut-over nothing may read the old single-tenant data: top-level
+// After the cut-over nothing may read the old pre-Estate data: top-level
 // items/interests, users.isAdmin, or the retired Airtable sync.
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

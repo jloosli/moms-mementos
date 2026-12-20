@@ -27,7 +27,7 @@ export function inviteMessage(opts: {
   const intro =
     opts.role === "estateAdmin"
       ? `You've been invited to help run "${opts.estateName}" on Mom's Mementos as an Estate Admin.`
-      : `You've been invited to "${opts.estateName}" on Mom's Mementos, where the family can browse the Items and say which ones they'd like.`;
+      : `You've been invited to "${opts.estateName}" on Mom's Mementos, where you can browse the Items and say which ones they'd like.`;
   return {
     subject: `You're invited to ${opts.estateName} on Mom's Mementos`,
     body: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distributionLabel, readDistribution, toggleRecipient } from './distribution'
+import { distributionLabel, isRecipient, readDistribution, toggleRecipient } from './distribution'
 
 const groups = { smith: 'Smith', jones: 'Jones' }
 
@@ -36,5 +36,13 @@ describe('toggleRecipient (ticking Recipients inline)', () => {
   })
   it('ticking a group on a Not given Item gives it to that group', () => {
     expect(toggleRecipient({ status: 'notGiven', recipientFamilyGroupIds: [] }, 'jones', true)).toEqual({ status: 'given', recipientFamilyGroupIds: ['jones'] })
+  })
+})
+
+describe('isRecipient', () => {
+  it('is true only for a Recipient of a Given Item', () => {
+    expect(isRecipient({ status: 'given', recipientFamilyGroupIds: ['smith', 'jones'] }, 'jones')).toBe(true)
+    expect(isRecipient({ status: 'given', recipientFamilyGroupIds: ['smith'] }, 'jones')).toBe(false)
+    expect(isRecipient({ status: 'notGiven', recipientFamilyGroupIds: ['jones'] }, 'jones')).toBe(false)
   })
 })

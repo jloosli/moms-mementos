@@ -7,7 +7,7 @@ import { inviteEmailError, inviteMessage, mailtoHref, normalizeEmail } from "../
 import { changeMemberRole, removeMember } from "../lib/memberCalls";
 import { useMembersAndInvites } from "../lib/memberHooks";
 import { useFamilyGroups } from "../lib/estateHooks";
-import { assignFamilyGroup } from "../lib/familyGroups";
+import { setMemberFamilyGroup } from "../lib/familyGroups";
 import FamilyGroupsManager from "./FamilyGroupsManager";
 import {
   MEMBER_SORTS,
@@ -18,8 +18,8 @@ import {
   visibleRows,
   type MemberRow,
   type MemberSort,
-  familyGroupOptions,
 } from "../lib/members";
+import { byName } from "../lib/names";
 
 const ROLE_LABEL: Record<Role, string> = { member: "Member", estateAdmin: "Estate Admin" };
 
@@ -36,7 +36,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
   const [sort, setSort] = useState<MemberSort>("name");
   const shown = useMemo(() => visibleRows(rows, { search, sort }), [rows, search, sort]);
   const groups = useFamilyGroups(estate.id);
-  const groupOptions = useMemo(() => familyGroupOptions(groups), [groups]);
+  const groupOptions = useMemo(() => byName(groups), [groups]);
   const [pendingUid, setPendingUid] = useState<string | null>(null);
   const [emailsCopied, setEmailsCopied] = useState(false);
 
@@ -59,7 +59,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
     setBusy(true);
     setFormError(null);
     try {
-      await createInvite(db, estate.id, { email: address, role, invitedBy: user.uid });
+      await createInvite({ db, estateId: estate.id }, { email: address, role, invitedBy: user.uid });
       const message = inviteMessage({
         estateName: estate.name,
         slug: estate.slug,
@@ -91,7 +91,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
   async function onRevoke(address: string) {
     if (!window.confirm(`Revoke the Invite for ${address}?`)) return;
     try {
-      await revokeInvite(db, estate.id, address);
+      await revokeInvite({ db, estateId: estate.id }, address);
       if (sent?.email === address) setSent(null);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not revoke the Invite.");
@@ -112,11 +112,11 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
     }
   }
 
-  async function onAssignGroup(row: Extract<MemberRow, { kind: "member" }>, groupId: string | null) {
+  async function onSetFamilyGroup(row: Extract<MemberRow, { kind: "member" }>, groupId: string | null) {
     setPendingUid(row.uid);
     setFormError(null);
     try {
-      await assignFamilyGroup({ db, estateId: estate.id }, row.uid, groupId);
+      await setMemberFamilyGroup({ db, estateId: estate.id }, row.uid, groupId);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not change the Family Group.");
     } finally {
@@ -301,7 +301,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
                         aria-label={`Family Group of ${row.label}`}
                         value={row.familyGroupId && groups[row.familyGroupId] !== undefined ? row.familyGroupId : ""}
                         disabled={pendingUid === row.uid}
-                        onChange={(e) => onAssignGroup(row, e.target.value || null)}
+                        onChange={(e) => onSetFamilyGroup(row, e.target.value || null)}
                         className="px-2 py-1 border border-gray-300 rounded text-sm bg-white disabled:opacity-50"
                       >
                         <option value="">None</option>

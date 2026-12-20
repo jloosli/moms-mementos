@@ -10,6 +10,7 @@ import {
 } from "../lib/itemAdmin";
 import { itemStore } from "../lib/itemStore";
 import { listUsage } from "../lib/listUsage";
+import { byName, type NamesById } from "../lib/names";
 
 /** Categories & Locations: add, rename and remove entries. Entries in use can't be removed. */
 export default function ListsManager({ estateId, lists, items }: { estateId: string; lists: EstateLists; items: GalleryItem[] }) {
@@ -32,14 +33,14 @@ function ListEditor({
   title: string;
   list: ListName;
   estateId: string;
-  entries: Record<string, string>;
+  entries: NamesById;
   usage: Record<string, number>;
 }) {
   const store = itemStore(estateId);
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const sorted = Object.entries(entries).sort((a, b) => a[1].localeCompare(b[1]));
+  const sorted = byName(entries);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -57,7 +58,7 @@ function ListEditor({
     <section className="bg-white rounded-lg border p-4">
       <h4 className="font-semibold text-gray-900 mb-3">{title}</h4>
       <ul className="divide-y text-sm mb-3">
-        {sorted.map(([id, name]) => {
+        {sorted.map(({ id, name }) => {
           const used = usage[id] ?? 0;
           return (
             <li key={id} className="py-2 flex items-center gap-2">

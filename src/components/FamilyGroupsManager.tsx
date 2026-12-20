@@ -7,7 +7,8 @@ import {
   renameFamilyGroup,
 } from "../lib/familyGroups";
 import type { MemberRow } from "../lib/members";
-import { familyGroupOptions, membersPerFamilyGroup } from "../lib/members";
+import { membersPerFamilyGroup } from "../lib/members";
+import { byName, type NamesById } from "../lib/names";
 
 const membersLabel = (n: number) => `${n} Member${n === 1 ? "" : "s"}`;
 
@@ -22,7 +23,7 @@ export default function FamilyGroupsManager({
   rows,
 }: {
   estateId: string;
-  groups: Record<string, string>;
+  groups: NamesById;
   rows: MemberRow[];
 }) {
   const store = { db, estateId };
@@ -54,7 +55,7 @@ export default function FamilyGroupsManager({
     <section className="bg-white rounded-lg border p-4 mt-4">
       <h4 className="font-semibold text-gray-900 mb-3">Family Groups</h4>
       <ul className="divide-y text-sm mb-3">
-        {familyGroupOptions(groups).map(({ id, name }) => (
+        {byName(groups).map(({ id, name }) => (
           <li key={id} className="py-2 flex items-center gap-2">
             {editing?.id === id ? (
               <>

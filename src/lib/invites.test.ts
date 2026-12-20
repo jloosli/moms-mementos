@@ -32,7 +32,7 @@ describe("inviteMessage", () => {
     expect(m.subject).toBe("You're invited to Portia Loosli on Mom's Mementos");
     expect(m.body).toBe(
       [
-        "You've been invited to \"Portia Loosli\" on Mom's Mementos, where the family can browse the Items and say which ones they'd like.",
+        "You've been invited to \"Portia Loosli\" on Mom's Mementos, where you can browse the Items and say which ones they'd like.",
         "",
         "Sign in with foo@example.com (Google or an emailed sign-in link) at https://app.test/e/portia",
       ].join("\n"),

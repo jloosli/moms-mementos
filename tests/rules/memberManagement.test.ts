@@ -47,15 +47,15 @@ describe('membership list privacy', () => {
 
 describe('countMyInterests', () => {
   it("counts the caller's own Interests (for the Leave confirmation)", async () => {
-    expect(await countMyInterests(dbAs('alice'), 'portia', 'alice')).toBe(2)
-    expect(await countMyInterests(dbAs('admin'), 'portia', 'admin')).toBe(0)
+    expect(await countMyInterests({ db: dbAs('alice'), estateId: 'portia' }, 'alice')).toBe(2)
+    expect(await countMyInterests({ db: dbAs('admin'), estateId: 'portia' }, 'admin')).toBe(0)
   })
 })
 
 describe('watchMyMembership', () => {
   it('reports the role live, and null once the member record is deleted (removed while signed in)', async () => {
     const seen: (Membership | null)[] = []
-    const stop = watchMyMembership(dbAs('alice'), 'portia', 'alice', (m) => seen.push(m), () => {})
+    const stop = watchMyMembership({ db: dbAs('alice'), estateId: 'portia' }, 'alice', (m) => seen.push(m), () => {})
     await expect.poll(() => seen.length).toBeGreaterThan(0)
     expect(seen.at(-1)).toEqual({ role: 'member', familyGroupId: null })
     await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'estates/portia/members/alice')))

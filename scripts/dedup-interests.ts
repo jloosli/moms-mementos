@@ -12,6 +12,7 @@
 import { initializeApp, cert, type ServiceAccount } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import * as fs from "fs";
+import { DATABASE_ID } from "./estates/databaseId";
 
 const dryRun = process.argv.includes("--dry-run");
 
@@ -25,7 +26,7 @@ if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
 }
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app, "default");
+const db = getFirestore(app, DATABASE_ID);
 db.settings({ preferRest: true });
 
 async function main() {
