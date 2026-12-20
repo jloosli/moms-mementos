@@ -142,7 +142,7 @@ export default function BatchAddForm({ estateId, lists, onClose }: BatchAddFormP
   }
 
   return (
-    <Modal labelledBy="batch-add-title" onClose={() => !busy && close()} align="items-start" panelClassName="bg-white rounded-lg shadow-xl w-full max-w-5xl p-6">
+    <Modal labelledBy="batch-add-title" onClose={() => !busy && close()} align="top" panelClassName="bg-white rounded-lg shadow-xl w-full max-w-5xl p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 id="batch-add-title" className="text-xl font-bold text-gray-900">
             Batch add

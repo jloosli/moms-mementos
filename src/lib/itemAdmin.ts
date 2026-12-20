@@ -152,6 +152,14 @@ export class ItemPhotosChangedError extends Error {
   }
 }
 
+/** The Item was deleted (by another Estate Admin) while it was being edited. */
+export class ItemDeletedError extends Error {
+  constructor() {
+    super("This Item has been deleted.");
+    this.name = "ItemDeletedError";
+  }
+}
+
 const samePhotos = (a: Photo[], b: Photo[]) => a.length === b.length && a.every((p, i) => p.path === b[i].path);
 
 /**
@@ -173,6 +181,7 @@ export async function updateItem(
     const itemRef = doc(store.db, "estates", store.estateId, "items", itemId);
     await runTransaction(store.db, async (tx) => {
       const current = await tx.get(itemRef);
+      if (!current.exists()) throw new ItemDeletedError();
       if (!samePhotos((current.data()?.photos as Photo[] | undefined) ?? [], previousPhotos)) {
         throw new ItemPhotosChangedError();
       }

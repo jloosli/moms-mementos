@@ -6,7 +6,7 @@ import { fetchMyEstates } from '../../src/lib/estateData'
 import { resolveEstate } from '../../src/lib/estates'
 
 // Runs the app's own "which Estates am I in?" code against the real rules,
-// with data shaped like a migrated Estate.
+// with data shaped like an Estate in production.
 let env: RulesTestEnvironment
 
 beforeAll(async () => {

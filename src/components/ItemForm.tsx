@@ -6,6 +6,7 @@ import {
   createItem,
   deleteItem,
   updateItem,
+  ItemDeletedError,
   ItemPhotosChangedError,
   type ListName,
   type PhotoDraft,
@@ -101,7 +102,11 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
       close();
     } catch (err) {
       console.error(err);
-      setError(err instanceof ItemPhotosChangedError ? err.message : "The Item couldn't be saved. Please try again.");
+      setError(
+        err instanceof ItemPhotosChangedError || err instanceof ItemDeletedError
+          ? err.message
+          : "The Item couldn't be saved. Please try again."
+      );
       setBusy(null);
     }
   }

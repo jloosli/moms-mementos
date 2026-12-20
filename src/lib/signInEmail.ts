@@ -4,7 +4,7 @@
 const KEY = "emailForSignIn";
 
 type GetStorage = () => Storage;
-const local: GetStorage = () => window.localStorage;
+const browserStorage: GetStorage = () => window.localStorage;
 
 function attempt<T>(fn: () => T, fallback: T): T {
   try {
@@ -14,14 +14,14 @@ function attempt<T>(fn: () => T, fallback: T): T {
   }
 }
 
-export function rememberSignInEmail(email: string, storage: GetStorage = local): void {
+export function rememberSignInEmail(email: string, storage: GetStorage = browserStorage): void {
   attempt(() => storage().setItem(KEY, email), undefined);
 }
 
-export function rememberedSignInEmail(storage: GetStorage = local): string | null {
+export function rememberedSignInEmail(storage: GetStorage = browserStorage): string | null {
   return attempt(() => storage().getItem(KEY), null);
 }
 
-export function forgetSignInEmail(storage: GetStorage = local): void {
+export function forgetSignInEmail(storage: GetStorage = browserStorage): void {
   attempt(() => storage().removeItem(KEY), undefined);
 }
