@@ -8,6 +8,8 @@ interface ItemCardProps {
   isInterested: boolean;
   interestsOpen: boolean;
   onToggleInterest: (itemId: string) => void;
+  /** Shown to Estate Admins: opens the Item form. */
+  onEdit?: (item: GalleryItem) => void;
 }
 
 const categoryColors: Record<string, string> = {
@@ -28,6 +30,7 @@ export default function ItemCard({
   isInterested,
   interestsOpen,
   onToggleInterest,
+  onEdit,
 }: ItemCardProps) {
   const colorClass = categoryColors[categoryName] || categoryColors.Other;
   const images = item.photos.map((p) => p.url);
@@ -100,10 +103,21 @@ export default function ItemCard({
         )}
       </div>
       <div className="p-3 flex-1 flex flex-col">
-        <h3 className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-          <span className="text-gray-500 font-normal mr-1">#{item.number}</span>
-          {item.title}
-        </h3>
+        <div className="flex items-start gap-2 mb-2">
+          <h3 className="font-medium text-gray-900 text-sm line-clamp-2 flex-1">
+            <span className="text-gray-500 font-normal mr-1">#{item.number}</span>
+            {item.title}
+          </h3>
+          {onEdit && (
+            <button
+              onClick={() => onEdit(item)}
+              className="text-xs text-purple-700 hover:underline cursor-pointer"
+              aria-label={`Edit #${item.number} ${item.title}`}
+            >
+              Edit
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap gap-1.5 mb-3">
           {categoryName && (
             <span

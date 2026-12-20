@@ -5,6 +5,7 @@ const item = (id: string, number: number, title: string, extra: Partial<GalleryI
   id,
   number,
   title,
+  description: '',
   photos: [],
   categoryId: null,
   locationId: null,

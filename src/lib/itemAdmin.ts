@@ -1,0 +1,222 @@
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getCountFromServer,
+  getDocs,
+  query,
+  runTransaction,
+  serverTimestamp,
+  updateDoc,
+  where,
+  writeBatch,
+  type Firestore,
+} from "firebase/firestore";
+import { deleteObject, getDownloadURL, ref, uploadBytes, type FirebaseStorage } from "firebase/storage";
+import type { Photo } from "./gallery";
+
+/** Where one Estate's Items live. Pass the app's shared db and storage. */
+export interface ItemStore {
+  db: Firestore;
+  storage: FirebaseStorage;
+  estateId: string;
+}
+
+/** A photo in the Item form: one already saved, or a new (resized) image to upload. */
+export type PhotoDraft = { photo: Photo } | { blob: Blob };
+
+export interface ItemDraft {
+  title: string;
+  description: string;
+  categoryId: string | null;
+  locationId: string | null;
+  /** In display order; the first is the card image. */
+  photos: PhotoDraft[];
+}
+
+function newId(): string {
+  return crypto.randomUUID();
+}
+
+async function uploadPhoto(store: ItemStore, itemId: string, blob: Blob): Promise<Photo> {
+  const path = `estates/${store.estateId}/items/${itemId}/${newId()}`;
+  const objectRef = ref(store.storage, path);
+  await uploadBytes(objectRef, blob, { contentType: blob.type || "image/jpeg" });
+  return { path, url: await getDownloadURL(objectRef) };
+}
+
+/** Uploads the new photos (in parallel) and returns the full ordered list, plus what was uploaded. */
+async function resolvePhotos(store: ItemStore, itemId: string, drafts: PhotoDraft[]) {
+  const uploaded: Photo[] = [];
+  const photos = await Promise.all(
+    drafts.map(async (d) => {
+      if ("photo" in d) return d.photo;
+      const photo = await uploadPhoto(store, itemId, d.blob);
+      uploaded.push(photo);
+      return photo;
+    })
+  );
+  return { photos, uploaded };
+}
+
+/** Deletes Storage objects, ignoring ones that are already gone. */
+export async function deletePhotos(store: ItemStore, photos: Photo[]): Promise<void> {
+  await Promise.all(
+    photos.map((p) =>
+      deleteObject(ref(store.storage, p.path)).catch((err: { code?: string }) => {
+        if (err?.code !== "storage/object-not-found") throw err;
+      })
+    )
+  );
+}
+
+function itemFields(draft: ItemDraft, photos: Photo[]) {
+  const title = draft.title.trim();
+  if (!title) throw new Error("An Item needs a title.");
+  return {
+    title,
+    description: draft.description.trim(),
+    categoryId: draft.categoryId || null,
+    locationId: draft.locationId || null,
+    photos,
+  };
+}
+
+/**
+ * Creates an Item. Its number comes from the Estate's counter, bumped in the
+ * same transaction, so numbers are never reused.
+ */
+export async function createItem(store: ItemStore, draft: ItemDraft): Promise<{ id: string; number: number }> {
+  if (!draft.title.trim()) throw new Error("An Item needs a title.");
+  const estateRef = doc(store.db, "estates", store.estateId);
+  const itemRef = doc(collection(store.db, "estates", store.estateId, "items"));
+  const { photos, uploaded } = await resolvePhotos(store, itemRef.id, draft.photos);
+  try {
+    const number = await runTransaction(store.db, async (tx) => {
+      const estate = await tx.get(estateRef);
+      const next = (Number(estate.data()?.itemCounter) || 0) + 1;
+      tx.update(estateRef, { itemCounter: next });
+      tx.set(itemRef, {
+        number: next,
+        ...itemFields(draft, photos),
+        createdAt: serverTimestamp(),
+        distributionStatus: "undecided",
+        recipientFamilyGroupIds: [],
+      });
+      return next;
+    });
+    return { id: itemRef.id, number };
+  } catch (err) {
+    await deletePhotos(store, uploaded).catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * Saves an edited Item: uploads new photos, writes the fields and the new
+ * photo order, then deletes photos the form removed (from `previousPhotos`).
+ */
+export async function updateItem(
+  store: ItemStore,
+  itemId: string,
+  draft: ItemDraft,
+  previousPhotos: Photo[]
+): Promise<void> {
+  if (!draft.title.trim()) throw new Error("An Item needs a title.");
+  const { photos, uploaded } = await resolvePhotos(store, itemId, draft.photos);
+  try {
+    await updateDoc(doc(store.db, "estates", store.estateId, "items", itemId), itemFields(draft, photos));
+  } catch (err) {
+    await deletePhotos(store, uploaded).catch(() => {});
+    throw err;
+  }
+  const kept = new Set(photos.map((p) => p.path));
+  await deletePhotos(store, previousPhotos.filter((p) => !kept.has(p.path)));
+}
+
+function interestsOf(store: ItemStore, itemId: string) {
+  return query(collection(store.db, "estates", store.estateId, "interests"), where("itemId", "==", itemId));
+}
+
+/** How many Interests an Item has, for the delete confirmation. */
+export async function countItemInterests(store: ItemStore, itemId: string): Promise<number> {
+  return (await getCountFromServer(interestsOf(store, itemId))).data().count;
+}
+
+const BATCH_LIMIT = 500;
+
+/**
+ * Permanently deletes an Item, its Interests and its photos. The Item and
+ * the first Interests go in one batch; rules let Estate Admins delete
+ * Interests whose Item is gone, so any beyond one batch follow.
+ */
+export async function deleteItem(store: ItemStore, item: { id: string; photos: Photo[] }): Promise<void> {
+  const interests = (await getDocs(interestsOf(store, item.id))).docs.map((d) => d.ref);
+  const first = writeBatch(store.db);
+  first.delete(doc(store.db, "estates", store.estateId, "items", item.id));
+  for (const r of interests.slice(0, BATCH_LIMIT - 1)) first.delete(r);
+  await first.commit();
+  for (let i = BATCH_LIMIT - 1; i < interests.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(store.db);
+    for (const r of interests.slice(i, i + BATCH_LIMIT)) batch.delete(r);
+    await batch.commit();
+  }
+  await deletePhotos(store, item.photos);
+}
+
+export type ListName = "categories" | "locations";
+const itemField: Record<ListName, "categoryId" | "locationId"> = {
+  categories: "categoryId",
+  locations: "locationId",
+};
+
+/** "Used by 1 Item" / "Used by 3 Items". */
+export function usedByMessage(count: number): string {
+  return `Used by ${count} Item${count === 1 ? "" : "s"}`;
+}
+
+export class ListEntryInUseError extends Error {
+  readonly count: number;
+  constructor(count: number) {
+    super(usedByMessage(count));
+    this.count = count;
+  }
+}
+
+const normalise = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+async function checkName(store: ItemStore, list: ListName, name: string, exceptId?: string): Promise<string> {
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  if (!trimmed) throw new Error("A name is required.");
+  const entries = await getDocs(collection(store.db, "estates", store.estateId, list));
+  const clash = entries.docs.find((d) => d.id !== exceptId && normalise(String(d.data().name ?? "")) === normalise(trimmed));
+  if (clash) throw new Error(`"${clash.data().name}" is already in the list.`);
+  return trimmed;
+}
+
+/** Adds a Category or Location and returns its ID. */
+export async function addListEntry(store: ItemStore, list: ListName, name: string): Promise<string> {
+  const trimmed = await checkName(store, list, name);
+  const created = await addDoc(collection(store.db, "estates", store.estateId, list), { name: trimmed });
+  return created.id;
+}
+
+/** Renames an entry; Items refer to it by ID, so the new name shows everywhere. */
+export async function renameListEntry(store: ItemStore, list: ListName, id: string, name: string): Promise<void> {
+  const trimmed = await checkName(store, list, name, id);
+  await updateDoc(doc(store.db, "estates", store.estateId, list, id), { name: trimmed });
+}
+
+/** How many Items use an entry. */
+export async function countItemsUsing(store: ItemStore, list: ListName, id: string): Promise<number> {
+  const q = query(collection(store.db, "estates", store.estateId, "items"), where(itemField[list], "==", id));
+  return (await getCountFromServer(q)).data().count;
+}
+
+/** Removes an entry, unless an Item still uses it (throws ListEntryInUseError). */
+export async function removeListEntry(store: ItemStore, list: ListName, id: string): Promise<void> {
+  const count = await countItemsUsing(store, list, id);
+  if (count > 0) throw new ListEntryInUseError(count);
+  await deleteDoc(doc(store.db, "estates", store.estateId, list, id));
+}

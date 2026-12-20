@@ -17,6 +17,7 @@ export function toGalleryItem(id: string, data: DocumentData): GalleryItem {
     id,
     number: typeof data.number === "number" ? data.number : 0,
     title: String(data.title ?? ""),
+    description: String(data.description ?? ""),
     photos: Array.isArray(data.photos) ? (data.photos as Photo[]) : [],
     categoryId: data.categoryId ?? null,
     locationId: data.locationId ?? null,

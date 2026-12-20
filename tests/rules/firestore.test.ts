@@ -18,6 +18,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 
 // Seed data follows the shapes scripts/migrate-to-estates writes (see #23).
@@ -69,6 +70,31 @@ beforeEach(async () => {
 
 const as = (uid: string) => env.authenticatedContext(uid).firestore()
 const anon = () => env.unauthenticatedContext().firestore()
+const newItem = (number: number, extra: Record<string, unknown> = {}) => ({
+  number,
+  title: 'Clock',
+  photos: [],
+  categoryId: null,
+  locationId: null,
+  description: '',
+  createdAt: serverTimestamp(),
+  distributionStatus: 'undecided',
+  recipientFamilyGroupIds: [],
+  ...extra,
+})
+/** Creates an Item the way the app does: bump the Estate counter in the same write. */
+const createItem = (
+  db: ReturnType<typeof as>,
+  id: string,
+  number: number,
+  counter = number,
+  extra: Record<string, unknown> = {},
+) => {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'estates/portia'), { itemCounter: counter })
+  batch.set(doc(db, `estates/portia/items/${id}`), newItem(number, extra))
+  return batch.commit()
+}
 const interest = (uid: string, itemId = 'item1') => ({
   uid,
   itemId,
@@ -138,7 +164,7 @@ describe('items and lists', () => {
 
   it('can be written by an Estate Admin', async () => {
     const db = as('admin')
-    await assertSucceeds(setDoc(doc(db, 'estates/portia/items/item2'), { number: 2, title: 'Clock' }))
+    await assertSucceeds(createItem(db, 'item2', 2))
     await assertSucceeds(updateDoc(doc(db, 'estates/portia/items/item1'), { distributionStatus: 'given' }))
     await assertSucceeds(setDoc(doc(db, 'estates/portia/categories/books'), { name: 'Books' }))
     await assertSucceeds(setDoc(doc(db, 'estates/portia/locations/den'), { name: 'Den' }))
@@ -150,12 +176,81 @@ describe('items and lists', () => {
     const db = as('alice')
     await assertFails(setDoc(doc(db, 'estates/portia/items/item2'), { number: 2, title: 'Clock' }))
     await assertFails(updateDoc(doc(db, 'estates/portia/items/item1'), { title: 'Mine' }))
+    await assertFails(createItem(db, 'item2', 2))
+    await assertFails(deleteDoc(doc(db, 'estates/portia/items/item1')))
     await assertFails(setDoc(doc(db, 'estates/portia/categories/books'), { name: 'Books' }))
+    await assertFails(updateDoc(doc(db, 'estates/portia/categories/kitchen'), { name: 'Cooking' }))
+    await assertFails(deleteDoc(doc(db, 'estates/portia/categories/kitchen')))
+    await assertFails(setDoc(doc(db, 'estates/portia/locations/den'), { name: 'Den' }))
+    await assertFails(updateDoc(doc(db, 'estates/portia/locations/attic'), { name: 'Loft' }))
+    await assertFails(deleteDoc(doc(db, 'estates/portia/locations/attic')))
     await assertFails(setDoc(doc(db, 'estates/portia/familyGroups/jones'), { name: 'Jones' }))
   })
 
   it("cannot be written by another Estate's Estate Admin", async () => {
-    await assertFails(setDoc(doc(as('olga'), 'estates/portia/items/item2'), { number: 2, title: 'Clock' }))
+    await assertFails(createItem(as('olga'), 'item2', 2))
+  })
+})
+
+describe('Item numbers', () => {
+  it('come from the Estate counter, bumped in the same write', async () => {
+    await assertSucceeds(createItem(as('admin'), 'item2', 2))
+  })
+
+  it('cannot be taken without bumping the counter', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'estates/portia/items/item2'), newItem(2)))
+  })
+
+  it('are never reused', async () => {
+    await assertFails(createItem(as('admin'), 'item2', 1, 2))
+  })
+
+  it('let several Items be numbered in one write', async () => {
+    const db = as('admin')
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'estates/portia'), { itemCounter: 3 })
+    batch.set(doc(db, 'estates/portia/items/item2'), newItem(2))
+    batch.set(doc(db, 'estates/portia/items/item3'), newItem(3))
+    await assertSucceeds(batch.commit())
+  })
+
+  it('the counter never goes down', async () => {
+    await assertFails(updateDoc(doc(as('admin'), 'estates/portia'), { itemCounter: 0 }))
+  })
+
+  it("cannot be changed on an existing Item", async () => {
+    await assertFails(updateDoc(doc(as('admin'), 'estates/portia/items/item1'), { number: 7 }))
+    await assertSucceeds(updateDoc(doc(as('admin'), 'estates/portia/items/item1'), { title: 'Big teapot' }))
+  })
+
+  it('an Item needs a title', async () => {
+    await assertFails(createItem(as('admin'), 'item2', 2, 2, { title: '' }))
+    await assertFails(updateDoc(doc(as('admin'), 'estates/portia/items/item1'), { title: '  ' }))
+  })
+})
+
+describe('deleting an Item', () => {
+  it("an Estate Admin deletes the Item and its Interests together", async () => {
+    const db = as('admin')
+    const batch = writeBatch(db)
+    batch.delete(doc(db, 'estates/portia/items/item1'))
+    batch.delete(doc(db, 'estates/portia/interests/alice_item1'))
+    await assertSucceeds(batch.commit())
+  })
+
+  it("an Estate Admin can clear Interests left on an Item that is gone", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'estates/portia/interests/alice_gone'), { uid: 'alice', itemId: 'gone' })
+    })
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'estates/portia/interests/alice_gone')))
+  })
+
+  it("a Member cannot delete others' Interests that way", async () => {
+    const db = as('bob')
+    const batch = writeBatch(db)
+    batch.delete(doc(db, 'estates/portia/items/item1'))
+    batch.delete(doc(db, 'estates/portia/interests/alice_item1'))
+    await assertFails(batch.commit())
   })
 })
 
@@ -297,7 +392,10 @@ describe('the Interests switch', () => {
 
   it('Estate Admins can still add and edit Items while Interests are closed', async () => {
     const db = as('admin')
-    await assertSucceeds(setDoc(doc(db, 'estates/closed/items/item2'), { number: 2, title: 'Clock' }))
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'estates/closed'), { itemCounter: 2 })
+    batch.set(doc(db, 'estates/closed/items/item2'), newItem(2))
+    await assertSucceeds(batch.commit())
     await assertSucceeds(updateDoc(doc(db, 'estates/closed/items/item1'), { title: 'Teapot (chipped)' }))
   })
 
