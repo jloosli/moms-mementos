@@ -22,6 +22,15 @@ interface Interest {
 
 export default function AdminPage() {
   const { userProfile } = useAuth();
+
+  if (!userProfile?.isAdmin) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <AdminDashboard />;
+}
+
+function AdminDashboard() {
   const [items, setItems] = useState<Item[]>([]);
   const [interests, setInterests] = useState<Interest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,10 +38,6 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<string | null>(null);
-
-  if (!userProfile?.isAdmin) {
-    return <Navigate to="/" replace />;
-  }
 
   useEffect(() => {
     async function fetchAll() {
