@@ -7,7 +7,7 @@
  * GCLOUD_PROJECT=demo-moms-mementos (and STORAGE_BUCKET if the bucket differs).
  */
 import { initializeApp, cert, type ServiceAccount } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, type Settings } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import * as fs from "node:fs";
 import { parseArgs, type ParseArgsConfig } from "node:util";
@@ -22,9 +22,23 @@ export function initAdmin() {
   }
   const app = initializeApp(config);
   const db = getFirestore(app, DATABASE_ID);
-  db.settings({ preferRest: true });
+  db.settings(firestoreSettings());
   const bucket = getStorage(app).bucket(process.env.STORAGE_BUCKET ?? `${projectId}.firebasestorage.app`);
   return { db, bucket };
+}
+
+/**
+ * Firestore settings for the Operator scripts: REST transport (preferRest).
+ *
+ * In REST mode the Firestore client looks up Google credentials even on the emulator,
+ * so without Application Default Credentials (e.g. in CI) every request fails with
+ * "Could not load the default credentials". On the emulator, hand it a fixed
+ * "Bearer owner" token instead (the emulator's admin token), so it never needs,
+ * or uses, real credentials.
+ */
+export function firestoreSettings(): Settings {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) return { preferRest: true };
+  return { preferRest: true, auth: { getRequestHeaders: async () => ({ Authorization: "Bearer owner" }) } };
 }
 
 /** Parses argv with node:util, printing `usage` and exiting on unknown flags. */

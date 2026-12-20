@@ -11,12 +11,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createEstate, deleteEstate, updateEstate } from "./ops";
 import { DATABASE_ID as DATABASE } from "./databaseId";
+import { firestoreSettings } from "./admin";
 
 const PROJECT = "demo-moms-mementos";
 const app = initializeApp({ projectId: PROJECT }, "estate-ops-test");
 const db = getFirestore(app, DATABASE);
 // The scripts run with preferRest, which changes how transactions behave on the emulator.
-db.settings({ preferRest: true });
+db.settings(firestoreSettings());
 const bucket = getStorage(app).bucket(`${PROJECT}.appspot.com`);
 
 async function clearEmulators() {
