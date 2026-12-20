@@ -5,9 +5,9 @@ import {
   onSnapshot,
   query,
   where,
-  type Firestore,
 } from "firebase/firestore";
 import { toRole, type Role } from "./estates";
+import type { EstateRef } from "./estateRef";
 
 /** The signed-in person's own membership of one Estate. */
 export interface Membership {
@@ -17,7 +17,7 @@ export interface Membership {
 }
 
 /** How many Interests the signed-in Member has in an Estate. */
-export async function countMyInterests(db: Firestore, estateId: string, uid: string): Promise<number> {
+export async function countMyInterests({ db, estateId }: EstateRef, uid: string): Promise<number> {
   const snap = await getCountFromServer(
     query(collection(db, "estates", estateId, "interests"), where("uid", "==", uid)),
   );
@@ -29,8 +29,7 @@ export async function countMyInterests(db: Firestore, estateId: string, uid: str
  * is gone (removed, or left in another tab). Returns the unsubscribe.
  */
 export function watchMyMembership(
-  db: Firestore,
-  estateId: string,
+  { db, estateId }: EstateRef,
   uid: string,
   onChange: (membership: Membership | null) => void,
   onError: (err: Error) => void,

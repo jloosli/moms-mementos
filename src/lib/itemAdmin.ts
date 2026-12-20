@@ -11,16 +11,14 @@ import {
   updateDoc,
   where,
   writeBatch,
-  type Firestore,
 } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref, uploadBytes, type FirebaseStorage } from "firebase/storage";
 import type { Photo } from "./gallery";
+import type { EstateRef } from "./estateRef";
 
 /** Where one Estate's Items live. Pass the app's shared db and storage. */
-export interface ItemStore {
-  db: Firestore;
+export interface ItemStore extends EstateRef {
   storage: FirebaseStorage;
-  estateId: string;
 }
 
 /** A photo in the Item form: one already saved, or a new (resized) image to upload. */

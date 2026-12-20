@@ -53,24 +53,24 @@ async function stored(path: string) {
 
 describe('createInvite', () => {
   it('lets an Estate Admin invite by email and role, keyed by the lower-cased address', async () => {
-    const email = await createInvite(dbAs('admin'), 'portia', { email: ' Foo@Example.com ', role: 'member', invitedBy: 'admin' })
+    const email = await createInvite({ db: dbAs('admin'), estateId: 'portia' }, { email: ' Foo@Example.com ', role: 'member', invitedBy: 'admin' })
     expect(email).toBe('foo@example.com')
     expect(await stored('estates/portia/invites/foo@example.com')).toMatchObject({ email: 'foo@example.com', role: 'member', invitedBy: 'admin' })
-    await assertSucceeds(createInvite(dbAs('admin'), 'portia', { email: 'b@example.com', role: 'estateAdmin', invitedBy: 'admin' }))
+    await assertSucceeds(createInvite({ db: dbAs('admin'), estateId: 'portia' }, { email: 'b@example.com', role: 'estateAdmin', invitedBy: 'admin' }))
   })
 
   it('is refused for a Member', async () => {
-    await assertFails(createInvite(dbAs('alice'), 'portia', { email: 'x@example.com', role: 'member', invitedBy: 'alice' }))
+    await assertFails(createInvite({ db: dbAs('alice'), estateId: 'portia' }, { email: 'x@example.com', role: 'member', invitedBy: 'alice' }))
   })
 
   it("is refused for another Estate's Estate Admin, or when signed out", async () => {
-    await assertFails(createInvite(dbAs('olga'), 'portia', { email: 'x@example.com', role: 'member', invitedBy: 'olga' }))
+    await assertFails(createInvite({ db: dbAs('olga'), estateId: 'portia' }, { email: 'x@example.com', role: 'member', invitedBy: 'olga' }))
     const anonDb = env.unauthenticatedContext().firestore()
     await assertFails(setDoc(doc(anonDb, 'estates/portia/invites/x@example.com'), { email: 'x@example.com', role: 'member', invitedBy: 'x', createdAt: serverTimestamp() }))
   })
 
   it('rejects a malformed address before writing', async () => {
-    await expect(createInvite(dbAs('admin'), 'portia', { email: 'nope', role: 'member', invitedBy: 'admin' })).rejects.toThrow(/valid email/)
+    await expect(createInvite({ db: dbAs('admin'), estateId: 'portia' }, { email: 'nope', role: 'member', invitedBy: 'admin' })).rejects.toThrow(/valid email/)
   })
 })
 
@@ -107,12 +107,12 @@ describe('invite rules', () => {
 
 describe('revokeInvite', () => {
   it('lets an Estate Admin revoke a pending Invite', async () => {
-    await assertSucceeds(revokeInvite(dbAs('admin'), 'portia', 'Pending@Example.com'))
+    await assertSucceeds(revokeInvite({ db: dbAs('admin'), estateId: 'portia' }, 'Pending@Example.com'))
     expect(await stored('estates/portia/invites/pending@example.com')).toBeUndefined()
   })
 
   it('is refused for a Member or another Estate\'s Estate Admin', async () => {
-    await assertFails(revokeInvite(dbAs('alice'), 'portia', 'pending@example.com'))
-    await assertFails(revokeInvite(dbAs('olga'), 'portia', 'pending@example.com'))
+    await assertFails(revokeInvite({ db: dbAs('alice'), estateId: 'portia' }, 'pending@example.com'))
+    await assertFails(revokeInvite({ db: dbAs('olga'), estateId: 'portia' }, 'pending@example.com'))
   })
 })

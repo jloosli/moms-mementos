@@ -44,7 +44,7 @@ function LiveEstate({ estate, uid }: { estate: MyEstate; uid: string }) {
 
   useEffect(
     () =>
-      watchMyMembership(db, estate.id, uid, setMembership, (err) =>
+      watchMyMembership({ db, estateId: estate.id }, uid, setMembership, (err) =>
         console.error("Could not watch the membership", err)
       ),
     [estate.id, uid]

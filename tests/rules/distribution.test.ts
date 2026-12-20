@@ -84,7 +84,7 @@ describe('recording Distribution', () => {
 describe("a Member's own Family Group", () => {
   it('watchMyMembership reports it, for the "Given to my Family Group" filter', async () => {
     const membership = await new Promise((resolve, reject) => {
-      const stop = watchMyMembership(dbAs('alice'), 'portia', 'alice', (m) => { stop(); resolve(m) }, reject)
+      const stop = watchMyMembership({ db: dbAs('alice'), estateId: 'portia' }, 'alice', (m) => { stop(); resolve(m) }, reject)
     })
     expect(membership).toEqual({ role: 'member', familyGroupId: 'smith' })
   })

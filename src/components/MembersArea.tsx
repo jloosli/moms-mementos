@@ -59,7 +59,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
     setBusy(true);
     setFormError(null);
     try {
-      await createInvite(db, estate.id, { email: address, role, invitedBy: user.uid });
+      await createInvite({ db, estateId: estate.id }, { email: address, role, invitedBy: user.uid });
       const message = inviteMessage({
         estateName: estate.name,
         slug: estate.slug,
@@ -91,7 +91,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
   async function onRevoke(address: string) {
     if (!window.confirm(`Revoke the Invite for ${address}?`)) return;
     try {
-      await revokeInvite(db, estate.id, address);
+      await revokeInvite({ db, estateId: estate.id }, address);
       if (sent?.email === address) setSent(null);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not revoke the Invite.");
