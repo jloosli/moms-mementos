@@ -187,7 +187,8 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
           </div>
         </div>
 
-        {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
+        {/* Always mounted, so screen readers announce a new error. */}
+        <p role="alert" className="mt-4 text-sm text-red-700 empty:hidden">{error}</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {item && (
@@ -278,7 +279,7 @@ function ListPicker({
           </button>
         </div>
       )}
-      {error && <p className="mt-1 text-red-700">{error}</p>}
+      <p role="alert" className="mt-1 text-red-700 empty:hidden">{error}</p>
     </div>
   );
 }

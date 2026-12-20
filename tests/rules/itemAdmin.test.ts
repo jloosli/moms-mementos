@@ -220,6 +220,21 @@ describe('two Estate Admins editing one Item', () => {
   })
 })
 
+describe('a save whose photos already match what it writes', () => {
+  it("isn't a conflict, e.g. a retry after its own commit, or the same change made by the other Estate Admin", async () => {
+    const { id } = await createItem(store('admin'), draft({ photos: [jpeg('one'), jpeg('two')] }))
+    const opened = (await readAs('admin', `estates/portia/items/${id}`))!
+    const [one] = opened.photos
+    await updateItem(store('admin'), id, draft({ photos: [{ photo: one }] }), opened.photos)
+
+    await updateItem(store('admin'), id, draft({ title: 'Mantel clock', photos: [{ photo: one }] }), opened.photos)
+
+    const after = (await readAs('alice', `estates/portia/items/${id}`))!
+    expect(after.title).toBe('Mantel clock')
+    expect(after.photos).toEqual([one])
+  })
+})
+
 describe('Categories and Locations', () => {
   const nameOf = async (list: string, id: string) => (await readAs('alice', `estates/portia/${list}/${id}`))?.name
 

@@ -167,8 +167,9 @@ const samePhotos = (a: Photo[], b: Photo[]) => a.length === b.length && a.every(
  * photo order, then deletes photos the form removed (from `previousPhotos`),
  * best-effort.
  * The write is a transaction that refuses (ItemPhotosChangedError) when the
- * saved photos no longer match `previousPhotos`, so a save from a stale form
- * can't bring back a photo another Estate Admin deleted.
+ * saved photos match neither `previousPhotos` nor the photos being saved, so
+ * a save from a stale form can't bring back a photo another Estate Admin
+ * deleted.
  */
 export async function updateItem(
   store: ItemStore,
@@ -183,7 +184,10 @@ export async function updateItem(
     await runTransaction(store.db, async (tx) => {
       const current = await tx.get(itemRef);
       if (!current.exists()) throw new ItemDeletedError();
-      if (!samePhotos((current.data()?.photos as Photo[] | undefined) ?? [], previousPhotos)) {
+      const saved = (current.data()?.photos as Photo[] | undefined) ?? [];
+      // Already showing this save's photos (its own commit, retried after a
+      // lost reply, or the same change by someone else) isn't a conflict.
+      if (!samePhotos(saved, previousPhotos) && !samePhotos(saved, photos)) {
         throw new ItemPhotosChangedError();
       }
       tx.update(itemRef, itemFields(draft, photos));
