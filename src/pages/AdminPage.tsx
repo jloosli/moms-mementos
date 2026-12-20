@@ -3,9 +3,11 @@ import { Navigate } from "react-router-dom";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import Header from "../components/Header";
+import ItemForm from "../components/ItemForm";
+import ListsManager from "../components/ListsManager";
 import { useCurrentEstate } from "./EstateLayout";
 import { useEstateItems, useEstateLists } from "../lib/estateHooks";
-import { matchesSearch } from "../lib/gallery";
+import { matchesSearch, type GalleryItem } from "../lib/gallery";
 import { groupInterestsByItem, interestsCsv, type InterestRecord } from "../lib/adminInterests";
 
 /** /e/:slug/admin — Estate Admins only; others go back to the gallery. */
@@ -24,6 +26,8 @@ function AdminDashboard() {
   const [interests, setInterests] = useState<InterestRecord[] | null>(null);
   const [filterCategory, setFilterCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  // null: closed; "new": Add Item; otherwise the Item being edited.
+  const [editing, setEditing] = useState<GalleryItem | "new" | null>(null);
 
   useEffect(() => {
     getDocs(collection(db, "estates", estate.id, "interests"))
@@ -83,7 +87,7 @@ function AdminDashboard() {
       <Header estate={estate} />
       <main className="max-w-7xl mx-auto px-4 py-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">
-          {estate.name} — Interest Overview
+          {estate.name} — Items
         </h2>
 
         {/* Stats */}
@@ -130,6 +134,12 @@ function AdminDashboard() {
             ))}
           </select>
           <button
+            onClick={() => setEditing("new")}
+            className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
+          >
+            Add Item
+          </button>
+          <button
             onClick={exportCsv}
             className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
           >
@@ -161,6 +171,9 @@ function AdminDashboard() {
                   </th>
                   <th className="px-4 py-3 font-medium text-gray-700 text-center">
                     Count
+                  </th>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Edit</span>
                   </th>
                 </tr>
               </thead>
@@ -199,6 +212,14 @@ function AdminDashboard() {
                           {users.length}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => setEditing(item)}
+                          className="text-purple-700 hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -206,7 +227,18 @@ function AdminDashboard() {
             </table>
           </div>
         )}
+
+        <h3 className="text-xl font-bold text-gray-900 mt-10 mb-4">Categories &amp; Locations</h3>
+        <ListsManager estateId={estate.id} lists={lists} items={items} />
       </main>
+      {editing && (
+        <ItemForm
+          estateId={estate.id}
+          lists={lists}
+          item={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

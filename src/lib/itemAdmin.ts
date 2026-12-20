@@ -90,7 +90,7 @@ function itemFields(draft: ItemDraft, photos: Photo[]) {
 export async function createItem(store: ItemStore, draft: ItemDraft): Promise<{ id: string; number: number }> {
   if (!draft.title.trim()) throw new Error("An Item needs a title.");
   const estateRef = doc(store.db, "estates", store.estateId);
-  const itemRef = doc(collection(estateRef, "items"));
+  const itemRef = doc(collection(store.db, "estates", store.estateId, "items"));
   const { photos, uploaded } = await resolvePhotos(store, itemRef.id, draft.photos);
   try {
     const number = await runTransaction(store.db, async (tx) => {
