@@ -31,8 +31,8 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MOMS_MEMENTOS }}
 
-      - name: Deploy functions and security rules
-        run: npx firebase-tools deploy --only functions,firestore:rules,storage --project moms-mementos --force
+      - name: Deploy functions, security rules and indexes
+        run: npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --project moms-mementos --force
 
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
