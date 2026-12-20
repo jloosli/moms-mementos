@@ -49,6 +49,7 @@ beforeEach(async () => {
     await member('portia', 'alice', 'member')
     await member('portia', 'bob', 'member')
     await member('closed', 'alice', 'member')
+    await member('closed', 'admin', 'estateAdmin')
     await member('other', 'olga', 'estateAdmin')
     for (const id of ['portia', 'closed', 'other']) {
       await setDoc(doc(db, `estates/${id}/items/item1`), { number: 1, title: 'Teapot', photos: [], categoryId: null, locationId: null, description: '', createdAt: new Date(), distributionStatus: 'undecided', recipientFamilyGroupIds: [] })
@@ -96,8 +97,24 @@ describe('estate doc', () => {
     await assertFails(updateDoc(doc(as('admin'), 'estates/portia'), { slug: 'new' }))
   })
 
-  it('cannot be changed by a Member', async () => {
-    await assertFails(updateDoc(doc(as('alice'), 'estates/portia'), { name: 'Mine' }))
+  it('cannot be changed by a Member: not the name, welcome note, Interests switch or slug', async () => {
+    const db = as('alice')
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { name: 'Mine' }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { welcomeNote: 'Hi' }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { interestsOpen: false }))
+    await assertFails(updateDoc(doc(db, 'estates/closed'), { interestsOpen: true }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { slug: 'mine' }))
+  })
+
+  it('settings must be well-formed', async () => {
+    const db = as('admin')
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { name: '' }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { name: 42 }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { name: 'x'.repeat(201) }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { welcomeNote: 7 }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { welcomeNote: 'x'.repeat(5001) }))
+    await assertFails(updateDoc(doc(db, 'estates/portia'), { interestsOpen: 'no' }))
+    await assertSucceeds(updateDoc(doc(db, 'estates/portia'), { welcomeNote: '' }))
   })
 
   it('cannot be created or deleted from the client', async () => {
@@ -258,5 +275,29 @@ describe('old top-level collections', () => {
     await assertFails(getDoc(doc(as('alice'), 'items/old1')))
     await assertFails(getDoc(doc(as('alice'), 'interests/old1')))
     await assertFails(setDoc(doc(as('alice'), 'interests/new'), { userId: 'alice', itemId: 'old1' }))
+  })
+})
+
+describe('the Interests switch', () => {
+  it('once an Estate Admin closes Interests, Members can no longer add or remove them', async () => {
+    await assertSucceeds(updateDoc(doc(as('admin'), 'estates/portia'), { interestsOpen: false }))
+    await assertFails(setDoc(doc(as('bob'), 'estates/portia/interests/bob_item1'), interest('bob')))
+    await assertFails(deleteDoc(doc(as('alice'), 'estates/portia/interests/alice_item1')))
+  })
+
+  it('reopening Interests lets Members add and remove them again', async () => {
+    await assertSucceeds(updateDoc(doc(as('admin'), 'estates/closed'), { interestsOpen: true }))
+    await assertSucceeds(deleteDoc(doc(as('alice'), 'estates/closed/interests/alice_item1')))
+    await assertSucceeds(setDoc(doc(as('alice'), 'estates/closed/interests/alice_item1'), interest('alice')))
+  })
+
+  it('Estate Admins can still add and edit Items while Interests are closed', async () => {
+    const db = as('admin')
+    await assertSucceeds(setDoc(doc(db, 'estates/closed/items/item2'), { number: 2, title: 'Clock' }))
+    await assertSucceeds(updateDoc(doc(db, 'estates/closed/items/item1'), { title: 'Teapot (chipped)' }))
+  })
+
+  it('Estate Admins cannot register their own Interests while closed either', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'estates/closed/interests/admin_item1'), interest('admin')))
   })
 })

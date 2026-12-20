@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chooseLanding, resolveEstate, type MyEstate } from './estates'
+import { chooseLanding, resolveEstate, withLiveEstate, type MyEstate } from './estates'
 
 const estate = (slug: string, role: MyEstate['role'] = 'member'): MyEstate => ({
   id: `id-${slug}`,
@@ -38,5 +38,18 @@ describe('resolveEstate', () => {
 
   it('returns null for a slug the person is not a Member of', () => {
     expect(resolveEstate([estate('a')], 'b')).toBeNull()
+  })
+})
+
+describe('withLiveEstate', () => {
+  it('shows the current Estate under its live name in the list, kept sorted by name', () => {
+    const list = [estate('a'), estate('b')] // names A, B
+    const renamed = { ...estate('b'), name: '0 First' }
+    expect(withLiveEstate(list, renamed).map((e) => e.name)).toEqual(['0 First', 'A'])
+  })
+
+  it('leaves the list alone when there is no current Estate', () => {
+    const list = [estate('a')]
+    expect(withLiveEstate(list, undefined)).toBe(list)
   })
 })
