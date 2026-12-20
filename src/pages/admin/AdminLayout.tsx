@@ -1,7 +1,9 @@
 import { useMemo } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import Header from "../../components/Header";
 import { AdminSidebar, AdminTabBar } from "../../components/admin/AdminNav";
+import { AddItemFab } from "../../components/admin/AddItemFab";
+import { showsAddItemButton } from "../../lib/addItemFlow";
 import { useCurrentEstate } from "../EstateLayout";
 import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } from "../../lib/estateHooks";
 import { groupInterestsByItem } from "../../lib/adminInterests";
@@ -20,6 +22,7 @@ export default function AdminLayout() {
 
 function AdminShell() {
   const estate = useCurrentEstate();
+  const { pathname } = useLocation();
   const { items, loading: itemsLoading } = useEstateItems(estate.id);
   const lists = useEstateLists(estate.id);
   const interests = useEstateInterests(estate.id);
@@ -47,8 +50,8 @@ function AdminShell() {
   };
 
   return (
-    // pb: room for the phone tab bar.
-    <div className="min-h-screen bg-gray-50 pb-20 md:pb-0">
+    // pb: room for the phone tab bar, and the floating "+" above it when it shows.
+    <div className={`min-h-screen bg-gray-50 md:pb-0 ${showsAddItemButton(estate.slug, pathname) ? "pb-36" : "pb-20"}`}>
       <Header estate={estate} />
       <div className="max-w-7xl mx-auto px-4 py-6 md:flex md:gap-6">
         <AdminSidebar slug={estate.slug} summaries={summaries} />
@@ -56,6 +59,7 @@ function AdminShell() {
           <Outlet context={data} />
         </main>
       </div>
+      <AddItemFab slug={estate.slug} />
       <AdminTabBar slug={estate.slug} />
     </div>
   );

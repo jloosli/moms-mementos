@@ -5,10 +5,21 @@
  * so a refresh stays in the flow without a draft concept.
  */
 
-import { adminAreaPath } from "./adminAreas";
+import { adminAreaPath, parseAdminArea } from "./adminAreas";
 
 export function addItemPath(slug: string): string {
   return `${adminAreaPath(slug, "items")}/new`;
+}
+
+/**
+ * Whether the phone-only floating "+" (opening the Add Item flow) shows at
+ * `pathname`: on each of the four admin areas, not inside the flow itself.
+ */
+export function showsAddItemButton(slug: string, pathname: string): boolean {
+  const prefix = `/e/${slug}/admin/`;
+  if (!pathname.startsWith(prefix)) return false;
+  const rest = pathname.slice(prefix.length).replace(/\/$/, "");
+  return parseAdminArea(rest) !== null;
 }
 
 /**
