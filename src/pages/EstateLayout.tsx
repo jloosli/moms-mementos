@@ -39,13 +39,25 @@ function LiveEstate({ estate, uid }: { estate: MyEstate; uid: string }) {
   const [live, setLive] = useState<Partial<MyEstate>>({});
   // And the person's own membership: a role change shows at once, and a
   // Member removed while signed in gets the no-access screen.
+  // undefined until the first snapshot: child routes (e.g. the admin page's
+  // role guard) wait for it rather than act on the cached role.
   const [membership, setMembership] = useState<Membership | null | undefined>(undefined);
+  const [membershipError, setMembershipError] = useState<string | null>(null);
   const { refresh } = useMyEstates();
 
   useEffect(
     () =>
-      watchMyMembership({ db, estateId: estate.id }, uid, setMembership, (err) =>
-        console.error("Could not watch the membership", err)
+      watchMyMembership(
+        { db, estateId: estate.id },
+        uid,
+        (m) => {
+          setMembership(m);
+          setMembershipError(null);
+        },
+        (err) => {
+          console.error("Could not watch the membership", err);
+          setMembershipError(err.message || "Could not load your membership");
+        }
       ),
     [estate.id, uid]
   );
@@ -78,8 +90,11 @@ function LiveEstate({ estate, uid }: { estate: MyEstate; uid: string }) {
   );
 
   if (membership === null) return <NoAccessScreen />;
+  if (membership === undefined) {
+    return membershipError ? <ErrorScreen message={membershipError} /> : <LoadingScreen />;
+  }
   const context: EstateOutletContext = {
-    estate: { ...estate, ...live, ...(membership ? { role: membership.role, familyGroupId: membership.familyGroupId } : {}) },
+    estate: { ...estate, ...live, role: membership.role, familyGroupId: membership.familyGroupId },
   };
   return <Outlet context={context} />;
 }
