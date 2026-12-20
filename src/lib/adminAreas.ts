@@ -31,3 +31,32 @@ export function landingArea(interestsOpen: boolean): AdminArea {
 export function adminAreaPath(slug: string, area: AdminArea): string {
   return `/e/${slug}/admin/${area}`;
 }
+
+/** One-line live summary under each area's name in the desktop sidebar. */
+export type AdminSummaries = Partial<Record<AdminArea, string>>;
+
+/** The counts behind the summaries; null while still loading. */
+export interface AdminSummaryCounts {
+  items: number | null;
+  members: number | null;
+  pendingInvites: number;
+  interests: number | null;
+  interestsOpen: boolean;
+}
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** e.g. "312 Items", "14 Members · 2 pending", "88 Interests · closed". */
+export function adminAreaSummaries(c: AdminSummaryCounts): AdminSummaries {
+  const s: AdminSummaries = { settings: "Name, Categories, Locations" };
+  if (c.items !== null) s.items = count(c.items, "Item");
+  if (c.members !== null) {
+    s.members = count(c.members, "Member") + (c.pendingInvites > 0 ? ` · ${c.pendingInvites} pending` : "");
+  }
+  if (c.interests !== null) {
+    s.distribution = `${count(c.interests, "Interest")} · ${c.interestsOpen ? "open" : "closed"}`;
+  }
+  return s;
+}

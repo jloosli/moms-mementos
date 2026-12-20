@@ -99,6 +99,52 @@ export function familyGroupFilterOptions(
   }));
 }
 
+/** The phone chip for Items nobody has an Interest in. */
+export const NO_INTEREST = "__noInterest__";
+
+/** A phone Distribution chip: a Family Group, No Family Group or No Interest. */
+export interface DistributionChip {
+  id: string;
+  name: string;
+  /** Only Family Group chips get Give buttons. */
+  isFamilyGroup: boolean;
+}
+
+/** The phone chips: one per Family Group by name, then No Family Group and No Interest. */
+export function distributionChips(groups: NamesById): DistributionChip[] {
+  return [
+    ...byName(groups).map((g) => ({ ...g, isFamilyGroup: true })),
+    { id: NO_FAMILY_GROUP, name: "No Family Group", isFamilyGroup: false },
+    { id: NO_INTEREST, name: "No Interest", isFamilyGroup: false },
+  ];
+}
+
+/**
+ * The rows under one phone chip with the Status filter applied: Items the
+ * Family Group's Members want, Items wanted by Members in no Family Group, or
+ * (NO_INTEREST) Items nobody wants. Pinned Items under the chip stay visible
+ * whatever their status, as on desktop.
+ */
+export function chipRows(
+  rows: DistributionRow[],
+  chipId: string,
+  status: DistributionStatus | "",
+  pinned: ReadonlySet<string> = new Set(),
+): DistributionRow[] {
+  return rows.filter(
+    (row) =>
+      (chipId === NO_INTEREST ? row.interestCount === 0 : wantedBy(row, chipId)) &&
+      (pinned.has(row.item.id) || !status || row.item.distribution.status === status),
+  );
+}
+
+/** Other Family Groups (not chipId) whose Members want the Item, by name. */
+export function alsoWantedBy(row: DistributionRow, chipId: string, groups: NamesById): string[] {
+  return byName(groups)
+    .filter((g) => g.id !== chipId && wantedBy(row, g.id))
+    .map((g) => g.name);
+}
+
 export const STATUS_LABEL: Record<DistributionStatus, string> = {
   undecided: "Undecided",
   given: "Given",
@@ -111,6 +157,12 @@ export function recipientNames(d: Distribution, groups: NamesById): string[] {
   return d.recipientFamilyGroupIds
     .map((id) => groups[id] ?? "(deleted Family Group)")
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+
+/** An Item's status in words: Undecided, Not given, "Given: <group>" or "Shared: <groups>". */
+export function distributionStatusText(d: Distribution, groups: NamesById): string {
+  if (d.status !== "given") return STATUS_LABEL[d.status];
+  return `${d.recipientFamilyGroupIds.length > 1 ? "Shared" : "Given"}: ${recipientNames(d, groups).join(", ")}`;
 }
 
 /**
