@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getCountFromServer,
+  getDoc,
   getDocs,
   query,
   runTransaction,
@@ -193,7 +194,9 @@ export async function updateItem(
       tx.update(itemRef, itemFields(draft, photos));
     });
   } catch (err) {
-    await deletePhotos(store, uploaded).catch(() => {});
+    // An attempt may have committed before a later one failed (a lost
+    // reply, then a retry), so only delete uploads the Item doesn't use.
+    await deletePhotos(store, await unusedBy(store, itemId, uploaded)).catch(() => {});
     throw err;
   }
   // The save has committed; a failed cleanup only leaves an unused object
@@ -203,6 +206,17 @@ export async function updateItem(
   await deletePhotos(store, previousPhotos.filter((p) => !kept.has(p.path))).catch((err) =>
     console.warn("Saved the Item, but couldn't delete its removed photos", err),
   );
+}
+
+/** The photos the Item, as saved now, doesn't use; none if it can't be read. */
+async function unusedBy(store: ItemStore, itemId: string, photos: Photo[]): Promise<Photo[]> {
+  try {
+    const saved = (await getDoc(doc(store.db, "estates", store.estateId, "items", itemId))).data()?.photos as Photo[] | undefined;
+    const used = new Set((saved ?? []).map((p) => p.path));
+    return photos.filter((p) => !used.has(p.path));
+  } catch {
+    return [];
+  }
 }
 
 function interestsOf(store: ItemStore, itemId: string) {

@@ -269,7 +269,7 @@ export default function BatchAddForm({ estateId, lists, onClose }: BatchAddFormP
         )}
 
         {/* Always mounted, so screen readers announce a new error. */}
-        <p role="alert" className="mt-4 text-sm text-red-700 empty:hidden">{error}</p>
+        <p role="alert" className="mt-4 text-sm text-red-700 empty:sr-only">{error}</p>
         {state.rows.length > MAX_BATCH_ITEMS && (
           <p className="mt-4 text-sm text-red-700">Add at most {MAX_BATCH_ITEMS} Items at a time.</p>
         )}
