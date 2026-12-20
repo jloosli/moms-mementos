@@ -14,11 +14,11 @@ const firebaseConfig = {
 };
 
 /**
- * The Firestore database ID the app uses: the one place it is named, so moving
- * between the database literally named "default" (where production data is
- * now) and "(default)" is a one-line change.
+ * The Firestore database ID the app uses: "(default)", where the security rules
+ * deploy. (Before the Estates cut-over, production data lived in a second
+ * database literally named "default"; scripts/migrate-to-estates moves it here.)
  */
-export const DATABASE_ID = "default";
+export const DATABASE_ID = "(default)";
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);

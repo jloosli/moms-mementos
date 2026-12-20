@@ -1,17 +1,22 @@
 /**
- * Runs the migration against the Firestore and Storage emulators.
- * `npm run test:scripts` starts them.
+ * Runs the migration against the Firestore and Storage emulators: the old data is
+ * seeded in the database literally named "default" (the source) and the Estate is
+ * expected in "(default)" (the target). `npm run test:scripts` starts them.
  */
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { deleteOld, migrate, verifyMigration, type FetchFn } from "./run";
-import { DATABASE_ID as DATABASE } from "../estates/databaseId";
 
 const PROJECT = "demo-moms-mementos";
 const app = initializeApp({ projectId: PROJECT }, "migrate-test");
-const db = getFirestore(app, DATABASE);
+const SOURCE_DATABASE = "default";
+const TARGET_DATABASE = "(default)";
+/** The legacy data, read and (by --delete-old) deleted. */
+const source = getFirestore(app, SOURCE_DATABASE);
+/** Where the Estate and the Members' profiles are written. */
+const db = getFirestore(app, TARGET_DATABASE);
 const bucket = getStorage(app).bucket(`${PROJECT}.appspot.com`);
 
 const LAMP_PHOTO_URL = `https://storage.googleapis.com/${bucket.name}/items/rec1/att1_lamp.jpg`;
@@ -26,19 +31,21 @@ const fakeFetch: FetchFn = async (url) =>
 async function clearEmulators() {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
   if (!host) throw new Error("Run under the emulators: npm run test:scripts");
-  await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/${DATABASE}/documents`, {
-    method: "DELETE",
-  });
+  for (const database of [SOURCE_DATABASE, TARGET_DATABASE]) {
+    await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/${database}/documents`, {
+      method: "DELETE",
+    });
+  }
   await bucket.deleteFiles({ force: true });
 }
 
 async function seed() {
   const t = (s: number) => Timestamp.fromMillis(s * 1000);
-  const batch = db.batch();
-  batch.set(db.doc("users/u1"), { email: "ann@example.com", displayName: "Ann", isAdmin: true });
-  batch.set(db.doc("users/u2"), { email: "bob@example.com", displayName: "Bob", isAdmin: false });
-  batch.set(db.doc("users/stranger"), { email: "x@example.com", displayName: "X", isAdmin: false });
-  batch.set(db.doc("items/rec1"), {
+  const batch = source.batch();
+  batch.set(source.doc("users/u1"), { email: "ann@example.com", displayName: "Ann", isAdmin: true });
+  batch.set(source.doc("users/u2"), { email: "bob@example.com", displayName: "Bob", isAdmin: false });
+  batch.set(source.doc("users/stranger"), { email: "x@example.com", displayName: "X", isAdmin: false });
+  batch.set(source.doc("items/rec1"), {
     title: "Lamp",
     imageUrl: LAMP_PHOTO_URL,
     imageUrls: [LAMP_PHOTO_URL, GOOD_AIRTABLE_URL],
@@ -47,7 +54,7 @@ async function seed() {
     airtableRecordId: "rec1",
     lastSynced: t(1),
   });
-  batch.set(db.doc("items/rec2"), {
+  batch.set(source.doc("items/rec2"), {
     title: "Armchair",
     imageUrl: BAD_AIRTABLE_URL,
     imageUrls: [BAD_AIRTABLE_URL],
@@ -56,12 +63,12 @@ async function seed() {
     airtableRecordId: "rec2",
     lastSynced: t(1),
   });
-  batch.set(db.doc("items/rec3"), { title: "clock", imageUrl: "", category: "", location: "" });
-  batch.set(db.doc("interests/i1"), { userId: "u1", itemId: "rec1", userEmail: "ann@example.com", userName: "Ann", createdAt: t(10) });
-  batch.set(db.doc("interests/i1dup"), { userId: "u1", itemId: "rec1", userEmail: "ann@example.com", userName: "Ann", createdAt: t(20) });
-  batch.set(db.doc("interests/i2"), { userId: "u2", itemId: "rec1", userEmail: "bob@example.com", userName: "Bob", createdAt: t(11) });
-  batch.set(db.doc("interests/i3"), { userId: "u2", itemId: "gone", userEmail: "bob@example.com", userName: "Bob", createdAt: t(12) });
-  batch.set(db.doc("interests/i4"), { userId: "stranger", itemId: "rec2", userEmail: "x@example.com", userName: "X", createdAt: t(13) });
+  batch.set(source.doc("items/rec3"), { title: "clock", imageUrl: "", category: "", location: "" });
+  batch.set(source.doc("interests/i1"), { userId: "u1", itemId: "rec1", userEmail: "ann@example.com", userName: "Ann", createdAt: t(10) });
+  batch.set(source.doc("interests/i1dup"), { userId: "u1", itemId: "rec1", userEmail: "ann@example.com", userName: "Ann", createdAt: t(20) });
+  batch.set(source.doc("interests/i2"), { userId: "u2", itemId: "rec1", userEmail: "bob@example.com", userName: "Bob", createdAt: t(11) });
+  batch.set(source.doc("interests/i3"), { userId: "u2", itemId: "gone", userEmail: "bob@example.com", userName: "Bob", createdAt: t(12) });
+  batch.set(source.doc("interests/i4"), { userId: "stranger", itemId: "rec2", userEmail: "x@example.com", userName: "X", createdAt: t(13) });
   await batch.commit();
   await bucket.file("items/rec1/att1_lamp.jpg").save(Buffer.from([9, 9, 9]), { contentType: "image/jpeg" });
 }
@@ -82,7 +89,8 @@ async function snapshotEstates() {
 function run(opts: { dryRun?: boolean; exclude?: string[] } = {}) {
   const lines: string[] = [];
   const promise = migrate({
-    db,
+    source,
+    target: db,
     bucket,
     dryRun: opts.dryRun ?? false,
     exclude: opts.exclude ?? ["stranger"],
@@ -104,6 +112,8 @@ describe("migrate --dry-run", () => {
     const { promise, lines } = run({ dryRun: true });
     await promise;
     const out = lines.join("\n");
+    expect(out).toMatch(/Source: Firestore database "default"/);
+    expect(out).toMatch(/Target: Firestore database "\(default\)"/);
     expect(out).toMatch(/u1.*ann@example\.com.*estateAdmin/);
     expect(out).toMatch(/u2.*bob@example\.com.*member/);
     expect(out).toMatch(/stranger.*excluded/i);
@@ -118,6 +128,7 @@ describe("migrate --dry-run", () => {
     expect(out).toMatch(/i4.*excludedPerson/);
     expect(out).toMatch(/i1dup.*duplicate/);
     expect(await snapshotEstates()).toEqual({ docs: {}, files: [] });
+    expect((await db.collection("users").get()).size).toBe(0);
   });
 });
 
@@ -157,6 +168,17 @@ describe("migrate", () => {
     expect(interests.docs.find((d) => d.id === "u1_rec1")!.data().createdAt.toMillis()).toBe(10_000);
   });
 
+  it("copies the Members' profiles into the target database without isAdmin, and leaves the source alone", async () => {
+    await run().promise;
+    const users = await db.collection("users").get();
+    expect(Object.fromEntries(users.docs.map((d) => [d.id, d.data()]))).toEqual({
+      u1: { email: "ann@example.com", displayName: "Ann" },
+      u2: { email: "bob@example.com", displayName: "Bob" },
+    });
+    expect((await source.doc("users/u1").get()).data()?.isAdmin).toBe(true);
+    expect((await source.collection("estates").get()).size).toBe(0);
+  });
+
   it("leaves identical data when run a second time", async () => {
     await run().promise;
     const first = await snapshotEstates();
@@ -169,33 +191,47 @@ describe("count check", () => {
   it("fails loudly when an Interest goes missing without explanation", async () => {
     const { estateId } = await run().promise;
     await db.doc(`estates/${estateId}/interests/u2_rec1`).delete();
-    await expect(verifyMigration({ db, estateId, exclude: ["stranger"] })).rejects.toThrow(/u2_rec1/);
+    await expect(verifyMigration({ source, target: db, estateId, exclude: ["stranger"] })).rejects.toThrow(/u2_rec1/);
+  });
+
+  it("fails when a Member's profile is missing from the target database", async () => {
+    const { estateId } = await run().promise;
+    await db.doc("users/u2").delete();
+    await expect(verifyMigration({ source, target: db, estateId, exclude: ["stranger"] })).rejects.toThrow(/profile.*u2/);
   });
 });
 
 describe("deleteOld", () => {
   it("refuses to run when the new Estate doesn't exist", async () => {
-    await expect(deleteOld({ db, bucket, dryRun: false, exclude: [], log: () => {} })).rejects.toThrow(/Estate/);
-    expect((await db.collection("items").get()).size).toBe(3);
+    await expect(deleteOld({ source, target: db, bucket, dryRun: false, exclude: [], log: () => {} })).rejects.toThrow(/Estate/);
+    expect((await source.collection("items").get()).size).toBe(3);
   });
 
   it("refuses to run when the new Estate's counts don't match", async () => {
     const { estateId } = await run().promise;
     await db.doc(`estates/${estateId}/items/rec3`).delete();
-    await expect(deleteOld({ db, bucket, dryRun: false, exclude: ["stranger"], log: () => {} })).rejects.toThrow(/rec3/);
-    expect((await db.collection("items").get()).size).toBe(3);
+    await expect(deleteOld({ source, target: db, bucket, dryRun: false, exclude: ["stranger"], log: () => {} })).rejects.toThrow(/rec3/);
+    expect((await source.collection("items").get()).size).toBe(3);
   });
 
-  it("deletes the old items, interests, public photos and isAdmin flags once the Estate checks out", async () => {
+  it("deletes the old users, items, interests and public photos from the source once the Estate checks out", async () => {
     await run().promise;
-    await deleteOld({ db, bucket, dryRun: false, exclude: ["stranger"], log: () => {} });
-    expect((await db.collection("items").get()).size).toBe(0);
-    expect((await db.collection("interests").get()).size).toBe(0);
+    await deleteOld({ source, target: db, bucket, dryRun: false, exclude: ["stranger"], log: () => {} });
+    for (const c of ["users", "items", "interests"]) expect((await source.collection(c).get()).size).toBe(0);
     const [oldFiles] = await bucket.getFiles({ prefix: "items/" });
     expect(oldFiles).toEqual([]);
     const users = await db.collection("users").get();
-    expect(users.size).toBe(3);
+    expect(users.docs.map((u) => u.id).sort()).toEqual(["u1", "u2"]);
     for (const u of users.docs) expect(u.data().isAdmin).toBeUndefined();
     expect((await snapshotEstates()).files.length).toBeGreaterThan(0);
+  });
+
+  it("deletes nothing on a dry run", async () => {
+    await run().promise;
+    const lines: string[] = [];
+    await deleteOld({ source, target: db, bucket, dryRun: true, exclude: ["stranger"], log: (l) => lines.push(l) });
+    expect(lines.join("\n")).toMatch(/Source: Firestore database "default"/);
+    expect((await source.collection("users").get()).size).toBe(3);
+    expect((await source.collection("items").get()).size).toBe(3);
   });
 });

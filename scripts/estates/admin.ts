@@ -6,14 +6,15 @@
  * Emulators: set FIRESTORE_EMULATOR_HOST and FIREBASE_STORAGE_EMULATOR_HOST, plus
  * GCLOUD_PROJECT=demo-moms-mementos (and STORAGE_BUCKET if the bucket differs).
  */
-import { initializeApp, cert, type ServiceAccount } from "firebase-admin/app";
+import { initializeApp, cert, type App, type ServiceAccount } from "firebase-admin/app";
 import { getFirestore, type Settings } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import * as fs from "node:fs";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { DATABASE_ID } from "./databaseId";
 
-export function initAdmin() {
+/** The Admin app, a Firestore client for `databaseId` (default "(default)") and the Storage bucket. */
+export function initAdmin(databaseId: string = DATABASE_ID) {
   const projectId = process.env.GCLOUD_PROJECT ?? "moms-mementos";
   const config: { projectId: string; credential?: ReturnType<typeof cert> } = { projectId };
   const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -21,10 +22,16 @@ export function initAdmin() {
     config.credential = cert(JSON.parse(fs.readFileSync(serviceAccountPath, "utf8")) as ServiceAccount);
   }
   const app = initializeApp(config);
-  const db = getFirestore(app, DATABASE_ID);
-  db.settings(firestoreSettings());
+  const db = openFirestore(app, databaseId);
   const bucket = getStorage(app).bucket(process.env.STORAGE_BUCKET ?? `${projectId}.firebasestorage.app`);
-  return { db, bucket };
+  return { app, db, bucket };
+}
+
+/** A Firestore client for one database of the app, with the Operator scripts' settings. */
+export function openFirestore(app: App, databaseId: string) {
+  const db = getFirestore(app, databaseId);
+  db.settings(firestoreSettings());
+  return db;
 }
 
 /**

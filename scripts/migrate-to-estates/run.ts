@@ -1,6 +1,9 @@
 /**
- * The I/O half of migrate-to-estates: reads the old top-level data, writes the
- * "portia" Estate under estates/{id}/, checks counts, and deletes the old data.
+ * The I/O half of migrate-to-estates: reads the old top-level data from the
+ * source database, writes the "portia" Estate under estates/{id}/ (and the
+ * Members' users/{uid} profiles, without isAdmin) in the target database, checks
+ * counts, and deletes the old data from the source. In production the source is
+ * the database literally named "default" and the target is "(default)".
  * Planning lives in ./plan.ts. Entry point: scripts/migrate-to-estates.ts.
  */
 import { randomUUID } from "node:crypto";
@@ -17,8 +20,13 @@ export const ESTATE_SLUG = "portia";
 const ESTATE_DOC_ID = "portia";
 const BATCH_LIMIT = 400;
 
-export interface MigrateOptions {
-  db: Firestore;
+/** The two databases: the old top-level data is read from `source`, the Estate written to `target`. */
+export interface Databases {
+  source: Firestore;
+  target: Firestore;
+}
+
+export interface MigrateOptions extends Databases {
   bucket: Bucket;
   dryRun: boolean;
   exclude: string[];
@@ -38,11 +46,11 @@ export interface MigrateReport {
   photoFailures: PhotoFailure[];
 }
 
-export async function readOldData(db: Firestore): Promise<OldData> {
+export async function readOldData(source: Firestore): Promise<OldData> {
   const [users, items, interests] = await Promise.all([
-    db.collection("users").get(),
-    db.collection("items").get(),
-    db.collection("interests").get(),
+    source.collection("users").get(),
+    source.collection("items").get(),
+    source.collection("interests").get(),
   ]);
   return {
     users: users.docs.map((d) => ({ uid: d.id, ...d.data() })),
@@ -58,12 +66,13 @@ async function findEstate(db: Firestore): Promise<DocumentReference | null> {
 }
 
 export async function migrate(opts: MigrateOptions): Promise<MigrateReport> {
-  const { db, bucket, dryRun, exclude } = opts;
+  const { source, target: db, bucket, dryRun, exclude } = opts;
   const log = opts.log ?? console.log;
   const fetchFn = opts.fetchFn ?? ((url: string) => fetch(url));
 
-  const old = await readOldData(db);
+  const old = await readOldData(source);
   const plan = planMigration(old, { exclude });
+  logDatabases(opts, log);
   const estateRef = (await findEstate(db)) ?? db.collection("estates").doc(ESTATE_DOC_ID);
   const estateId = estateRef.id;
 
@@ -103,6 +112,7 @@ export async function migrate(opts: MigrateOptions): Promise<MigrateReport> {
     },
   ]);
   for (const m of plan.members) writes.push([estateRef.collection("members").doc(m.uid), { ...m }]);
+  const profiles = memberProfiles(old, plan);
   for (const c of plan.categories) writes.push([estateRef.collection("categories").doc(c.id), { name: c.name }]);
   for (const l of plan.locations) writes.push([estateRef.collection("locations").doc(l.id), { name: l.name }]);
   for (const item of plan.items) {
@@ -132,10 +142,17 @@ export async function migrate(opts: MigrateOptions): Promise<MigrateReport> {
     for (const [ref, data] of writes.slice(start, start + BATCH_LIMIT)) batch.set(ref, data);
     await batch.commit();
   }
+  // Profiles are merged, so a lastLogin the new app already wrote survives a re-run.
+  const profileWrites = [...profiles].map(([uid, data]) => [db.collection("users").doc(uid), data] as const);
+  for (let start = 0; start < profileWrites.length; start += BATCH_LIMIT) {
+    const batch = db.batch();
+    for (const [ref, data] of profileWrites.slice(start, start + BATCH_LIMIT)) batch.set(ref, data, { merge: true });
+    await batch.commit();
+  }
   log("");
-  log(`Wrote ${writes.length} documents under estates/${estateId}/.`);
+  log(`Wrote ${writes.length} documents under estates/${estateId}/ and ${profileWrites.length} users/ profiles.`);
 
-  const counts = await verifyMigration({ db, estateId, exclude, plan });
+  const counts = await verifyMigration({ source, target: db, estateId, exclude, plan });
   log(`Count check passed: ${counts}`);
   return { estateId, plan, photoFailures };
 }
@@ -195,6 +212,24 @@ async function downloadUrl(bucket: Bucket, path: string): Promise<string> {
   return `${origin}/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 }
 
+/** Each Member's old users/{uid} doc, without isAdmin: their profile in the target database. */
+function memberProfiles(old: OldData, plan: Plan): Map<string, Record<string, unknown>> {
+  const byUid = new Map(old.users.map((u) => [u.uid, u]));
+  const profiles = new Map<string, Record<string, unknown>>();
+  for (const m of plan.members) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { uid, isAdmin, ...profile } = byUid.get(m.uid) ?? { uid: m.uid };
+    profiles.set(uid, profile);
+  }
+  return profiles;
+}
+
+function logDatabases({ source, target }: Databases, log: Log) {
+  log(`Source: Firestore database "${source.databaseId}" (old top-level users, items, interests)`);
+  log(`Target: Firestore database "${target.databaseId}" (estates/, users/ profiles)`);
+  log("");
+}
+
 function printPlan(plan: Plan, old: OldData, estateId: string, log: Log) {
   const photoCount = plan.items.reduce((n, i) => n + i.photos.length, 0);
   const downloads = plan.items.reduce((n, i) => n + i.photos.filter((p) => p.kind === "download").length, 0);
@@ -218,8 +253,7 @@ function printPlan(plan: Plan, old: OldData, estateId: string, log: Log) {
   for (const o of plan.orphans) log(`  ${o.oldId}  uid=${o.uid}  item=${o.itemId}  ${o.reason}`);
 }
 
-export interface VerifyOptions {
-  db: Firestore;
+export interface VerifyOptions extends Databases {
   estateId: string;
   exclude: string[];
   /** Precomputed plan; otherwise planned from the old data now. */
@@ -229,13 +263,14 @@ export interface VerifyOptions {
 }
 
 /**
- * The count check. Every planned Member, Item and Interest must exist in the
- * Estate; every old Interest must be either copied or explained as an orphan.
+ * The count check, source against target. Every planned Member, Item and Interest
+ * must exist in the target Estate, and every Member's profile in the target
+ * users/; every old Interest must be either copied or explained as an orphan.
  * Throws on any unexplained loss. Returns a one-line summary.
  */
 export async function verifyMigration(opts: VerifyOptions): Promise<string> {
-  const { db, estateId, exclude, bucket } = opts;
-  const old = await readOldData(db);
+  const { source, target: db, estateId, exclude, bucket } = opts;
+  const old = await readOldData(source);
   const plan = opts.plan ?? planMigration(old, { exclude });
   const estateRef = db.collection("estates").doc(estateId);
   const problems: string[] = [];
@@ -252,6 +287,8 @@ export async function verifyMigration(opts: VerifyOptions): Promise<string> {
   missing("Members", plan.members.map((m) => m.uid), members);
   missing("Items", plan.items.map((i) => i.id), items);
   missing("Interests", plan.interests.map((i) => i.id), interests);
+  const profiles = new Set((await db.collection("users").get()).docs.map((d) => d.id));
+  missing("Member profiles (users/)", plan.members.map((m) => m.uid), profiles);
 
   const explained = plan.interests.length + plan.orphans.length;
   if (explained !== old.interests.length) {
@@ -276,8 +313,7 @@ export async function verifyMigration(opts: VerifyOptions): Promise<string> {
   return `${plan.members.length} Members, ${plan.items.length} Items, ${old.interests.length} old Interests = ${plan.interests.length} copied + ${plan.orphans.length} orphans`;
 }
 
-export interface DeleteOldOptions {
-  db: Firestore;
+export interface DeleteOldOptions extends Databases {
   bucket: Bucket;
   dryRun: boolean;
   exclude: string[];
@@ -285,39 +321,47 @@ export interface DeleteOldOptions {
 }
 
 /**
- * After the cut-over is checked: deletes top-level items and interests, the
- * public Storage items/ objects, and users.isAdmin. Refuses unless the new
- * Estate exists and passes the count check.
+ * After the cut-over is checked: deletes the old top-level users, items and
+ * interests from the source database, and the public Storage items/ objects
+ * (and any isAdmin left on target profiles). Refuses unless the target Estate
+ * exists and passes the count check.
  */
 export async function deleteOld(opts: DeleteOldOptions): Promise<void> {
-  const { db, bucket, dryRun, exclude } = opts;
+  const { source, target, bucket, dryRun, exclude } = opts;
   const log = opts.log ?? console.log;
+  logDatabases(opts, log);
 
-  const estateRef = await findEstate(db);
-  if (!estateRef) throw new Error(`Refusing to delete: no Estate with slug "${ESTATE_SLUG}" exists.`);
-  const counts = await verifyMigration({ db, estateId: estateRef.id, exclude, bucket });
+  const estateRef = await findEstate(target);
+  if (!estateRef) {
+    throw new Error(`Refusing to delete: no Estate with slug "${ESTATE_SLUG}" exists in database "${target.databaseId}".`);
+  }
+  const counts = await verifyMigration({ source, target, estateId: estateRef.id, exclude, bucket });
   log(`Count check passed: ${counts}`);
 
-  const [items, interests, admins] = await Promise.all([
-    db.collection("items").listDocuments(),
-    db.collection("interests").listDocuments(),
-    db.collection("users").where("isAdmin", "in", [true, false]).get(),
+  const [users, items, interests, admins] = await Promise.all([
+    source.collection("users").listDocuments(),
+    source.collection("items").listDocuments(),
+    source.collection("interests").listDocuments(),
+    target.collection("users").where("isAdmin", "in", [true, false]).get(),
   ]);
   const [files] = await bucket.getFiles({ prefix: "items/" });
-  log(`To delete: ${items.length} items, ${interests.length} interests, ${files.length} Storage objects under items/, isAdmin on ${admins.size} users`);
+  log(
+    `To delete from "${source.databaseId}": ${users.length} users, ${items.length} items, ${interests.length} interests; ` +
+      `${files.length} Storage objects under items/; isAdmin on ${admins.size} users in "${target.databaseId}"`,
+  );
   if (dryRun) {
     log("Dry run: nothing deleted.");
     return;
   }
 
-  const refs = [...items, ...interests];
+  const refs = [...users, ...items, ...interests];
   for (let start = 0; start < refs.length; start += BATCH_LIMIT) {
-    const batch = db.batch();
+    const batch = source.batch();
     for (const ref of refs.slice(start, start + BATCH_LIMIT)) batch.delete(ref);
     await batch.commit();
   }
   for (let start = 0; start < admins.docs.length; start += BATCH_LIMIT) {
-    const batch = db.batch();
+    const batch = target.batch();
     for (const d of admins.docs.slice(start, start + BATCH_LIMIT)) batch.update(d.ref, { isAdmin: FieldValue.delete() });
     await batch.commit();
   }
