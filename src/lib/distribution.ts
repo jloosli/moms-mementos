@@ -1,4 +1,5 @@
 import type { DocumentData } from "firebase/firestore";
+import type { NamesById } from "./names";
 
 /** An Item's Distribution status. Only Estate Admins write it. */
 export type DistributionStatus = "undecided" | "given" | "notGiven";
@@ -23,12 +24,17 @@ export function readDistribution(data: DocumentData): Distribution {
 }
 
 /** What a gallery card shows: "Given to the ___ Family Group", "Shared", "Not given", or nothing. */
-export function distributionLabel(d: Distribution, groups: Record<string, string>): string | null {
+export function distributionLabel(d: Distribution, groups: NamesById): string | null {
   if (d.status === "notGiven") return "Not given";
   if (d.status !== "given" || d.recipientFamilyGroupIds.length === 0) return null;
   if (d.recipientFamilyGroupIds.length > 1) return "Shared";
   const name = groups[d.recipientFamilyGroupIds[0]];
   return name ? `Given to the ${name} Family Group` : "Given";
+}
+
+/** True when the Family Group is a Recipient of the Item (which is then Given). */
+export function isRecipient(d: Distribution, groupId: string): boolean {
+  return d.status === "given" && d.recipientFamilyGroupIds.includes(groupId);
 }
 
 /** Ticks or unticks one Recipient. No Recipients left means Undecided. */

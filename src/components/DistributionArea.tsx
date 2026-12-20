@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { MyEstate } from "../lib/estates";
 import { db } from "../lib/firebase";
 import type { InterestRecord } from "../lib/adminInterests";
-import { NOT_GIVEN, UNDECIDED, toggleRecipient, type Distribution, type DistributionStatus } from "../lib/distribution";
+import { NOT_GIVEN, UNDECIDED, isRecipient, toggleRecipient, type Distribution, type DistributionStatus } from "../lib/distribution";
 import { setDistribution } from "../lib/distributionData";
 import {
   DEFAULT_DISTRIBUTION_FILTER,
@@ -18,10 +18,9 @@ import {
 } from "../lib/distributionTable";
 import type { EstateLists, GalleryItem } from "../lib/gallery";
 import { useMembersAndInvites } from "../lib/memberHooks";
-import { familyGroupOptions } from "../lib/members";
+import { byName, type NamesById } from "../lib/names";
 
 const selectClass = "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white";
-const byName = (entries: Record<string, string>) => Object.entries(entries).sort((a, b) => a[1].localeCompare(b[1]));
 const names = (interests: InterestRecord[] | undefined) => (interests ?? []).map((i) => i.displayName || i.email);
 
 /**
@@ -40,7 +39,7 @@ export default function DistributionArea({
   items: GalleryItem[];
   lists: EstateLists;
   interests: InterestRecord[];
-  groups: Record<string, string>;
+  groups: NamesById;
 }) {
   const { members } = useMembersAndInvites(estate.id);
   const memberGroups = useMemo(() => new Map(members.map((m) => [m.uid, m.familyGroupId ?? null])), [members]);
@@ -50,7 +49,7 @@ export default function DistributionArea({
   // Recipients can be ticked in a row under the "Undecided" filter.
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
   const shown = useMemo(() => filterDistributionRows(rows, filter, pinned), [rows, filter, pinned]);
-  const columns = useMemo(() => familyGroupOptions(groups), [groups]);
+  const columns = useMemo(() => byName(groups), [groups]);
   const groupFilter = useMemo(() => familyGroupFilterOptions(rows, groups), [rows, groups]);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,13 +95,13 @@ export default function DistributionArea({
       <div className="flex flex-wrap gap-3 mb-4 items-center">
         <select aria-label="Category" value={filter.categoryId} onChange={(e) => update({ categoryId: e.target.value })} className={selectClass}>
           <option value="">All Categories</option>
-          {byName(lists.categories).map(([id, name]) => (
+          {byName(lists.categories).map(({ id, name }) => (
             <option key={id} value={id}>{name}</option>
           ))}
         </select>
         <select aria-label="Location" value={filter.locationId} onChange={(e) => update({ locationId: e.target.value })} className={selectClass}>
           <option value="">All Locations</option>
-          {byName(lists.locations).map(([id, name]) => (
+          {byName(lists.locations).map(({ id, name }) => (
             <option key={id} value={id}>{name}</option>
           ))}
         </select>
@@ -171,7 +170,7 @@ export default function DistributionArea({
                   </td>
                   <td className="px-3 py-3 text-center text-gray-600">{row.interestCount}</td>
                   {columns.map((g) => {
-                    const ticked = d.status === "given" && d.recipientFamilyGroupIds.includes(g.id);
+                    const ticked = isRecipient(d, g.id);
                     return (
                       <td key={g.id} className={`px-3 py-3 ${ticked ? "bg-emerald-50" : ""}`}>
                         <label className="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer mb-1">

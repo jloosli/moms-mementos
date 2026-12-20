@@ -18,8 +18,8 @@ import {
   visibleRows,
   type MemberRow,
   type MemberSort,
-  familyGroupOptions,
 } from "../lib/members";
+import { byName } from "../lib/names";
 
 const ROLE_LABEL: Record<Role, string> = { member: "Member", estateAdmin: "Estate Admin" };
 
@@ -36,7 +36,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
   const [sort, setSort] = useState<MemberSort>("name");
   const shown = useMemo(() => visibleRows(rows, { search, sort }), [rows, search, sort]);
   const groups = useFamilyGroups(estate.id);
-  const groupOptions = useMemo(() => familyGroupOptions(groups), [groups]);
+  const groupOptions = useMemo(() => byName(groups), [groups]);
   const [pendingUid, setPendingUid] = useState<string | null>(null);
   const [emailsCopied, setEmailsCopied] = useState(false);
 

@@ -1,4 +1,5 @@
-import type { Distribution } from "./distribution";
+import { isRecipient, type Distribution } from "./distribution";
+import type { NamesById } from "./names";
 
 export interface Photo {
   path: string;
@@ -32,8 +33,8 @@ export interface GalleryView {
 
 /** The Estate's Category and Location lists, as id -> name. */
 export interface EstateLists {
-  categories: Record<string, string>;
-  locations: Record<string, string>;
+  categories: NamesById;
+  locations: NamesById;
 }
 
 /** True when `search` matches the Item's title or its Item number ("12" or "#12"). */
@@ -46,7 +47,7 @@ export function matchesSearch(item: { title: string; number: number }, search: s
 }
 
 function isGivenTo(item: GalleryItem, groupId: string | null): boolean {
-  return groupId !== null && item.distribution.status === "given" && item.distribution.recipientFamilyGroupIds.includes(groupId);
+  return groupId !== null && isRecipient(item.distribution, groupId);
 }
 
 function byName(a: string | undefined, b: string | undefined): number {

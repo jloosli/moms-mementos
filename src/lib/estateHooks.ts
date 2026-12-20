@@ -11,6 +11,7 @@ import { db } from "./firebase";
 import type { EstateLists, GalleryItem, Photo } from "./gallery";
 import type { InterestRecord } from "./adminInterests";
 import { readDistribution } from "./distribution";
+import type { NamesById } from "./names";
 
 /** Turns an estates/{id}/items doc into the shape the app shows. */
 export function toGalleryItem(id: string, data: DocumentData): GalleryItem {
@@ -49,13 +50,13 @@ export function useEstateItems(estateId: string) {
 }
 
 function useNamedList(estateId: string, name: "categories" | "locations" | "familyGroups") {
-  const [state, setState] = useState<{ estateId: string; entries: Record<string, string> } | null>(null);
+  const [state, setState] = useState<{ estateId: string; entries: NamesById } | null>(null);
   useEffect(
     () =>
       onSnapshot(
         collection(db, "estates", estateId, name),
         (snap) => {
-          const entries: Record<string, string> = {};
+          const entries: NamesById = {};
           for (const d of snap.docs) entries[d.id] = String(d.data().name ?? "");
           setState({ estateId, entries });
         },
@@ -75,7 +76,7 @@ export function useEstateLists(estateId: string): EstateLists {
 }
 
 /** Live Family Groups of one Estate (ID -> name). */
-export function useFamilyGroups(estateId: string): Record<string, string> {
+export function useFamilyGroups(estateId: string): NamesById {
   return useNamedList(estateId, "familyGroups");
 }
 

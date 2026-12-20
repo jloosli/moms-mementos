@@ -7,7 +7,6 @@ import {
   membersAndInvites,
   removeConfirmation,
   visibleRows,
-  familyGroupOptions,
   membersPerFamilyGroup,
 } from "./members";
 
@@ -110,11 +109,4 @@ describe("Family Groups in the Members list", () => {
     expect(membersPerFamilyGroup(rows)).toEqual(new Map([["g1", 2], ["g2", 1]]));
   });
 
-  it("offers the groups in the picker by name, case-insensitively", () => {
-    expect(familyGroupOptions({ g1: "smith", g2: "Jane's family", g3: "Adams" })).toEqual([
-      { id: "g3", name: "Adams" },
-      { id: "g2", name: "Jane's family" },
-      { id: "g1", name: "smith" },
-    ]);
-  });
 });
