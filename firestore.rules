@@ -67,13 +67,23 @@ service cloud.firestore {
         return request.resource.data.title is string &&
           request.resource.data.title.trim().size() > 0;
       }
+      // Distribution: undecided or notGiven with no Recipients, or given to
+      // one or more Family Groups (several means shared). Missing fields
+      // read as undecided.
+      function validDistribution(data) {
+        let status = data.get('distributionStatus', 'undecided');
+        let recipients = data.get('recipientFamilyGroupIds', []);
+        return status in ['undecided', 'given', 'notGiven'] &&
+          recipients is list &&
+          (status == 'given') == (recipients.size() > 0);
+      }
       match /items/{itemId} {
         allow read: if isMember(estateId);
-        allow create: if isEstateAdmin(estateId) && hasTitle() &&
+        allow create: if isEstateAdmin(estateId) && hasTitle() && validDistribution(request.resource.data) &&
           request.resource.data.number is int &&
           request.resource.data.number > get(estatePath(estateId)).data.get('itemCounter', 0) &&
           request.resource.data.number <= getAfter(estatePath(estateId)).data.get('itemCounter', 0);
-        allow update: if isEstateAdmin(estateId) && hasTitle() &&
+        allow update: if isEstateAdmin(estateId) && hasTitle() && validDistribution(request.resource.data) &&
           request.resource.data.number == resource.data.number;
         allow delete: if isEstateAdmin(estateId);
       }

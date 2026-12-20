@@ -79,7 +79,7 @@ function LiveEstate({ estate, uid }: { estate: MyEstate; uid: string }) {
 
   if (membership === null) return <NoAccessScreen />;
   const context: EstateOutletContext = {
-    estate: { ...estate, ...live, ...(membership ? { role: membership.role } : {}) },
+    estate: { ...estate, ...live, ...(membership ? { role: membership.role, familyGroupId: membership.familyGroupId } : {}) },
   };
   return <Outlet context={context} />;
 }

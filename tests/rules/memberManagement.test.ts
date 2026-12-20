@@ -57,7 +57,7 @@ describe('watchMyMembership', () => {
     const seen: (Membership | null)[] = []
     const stop = watchMyMembership(dbAs('alice'), 'portia', 'alice', (m) => seen.push(m), () => {})
     await expect.poll(() => seen.length).toBeGreaterThan(0)
-    expect(seen.at(-1)).toEqual({ role: 'member' })
+    expect(seen.at(-1)).toEqual({ role: 'member', familyGroupId: null })
     await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), 'estates/portia/members/alice')))
     await expect.poll(() => seen.at(-1)).toBeNull()
     stop()

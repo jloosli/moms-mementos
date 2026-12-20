@@ -1,17 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "../lib/firebase";
 import Header from "../components/Header";
 import ItemForm from "../components/ItemForm";
 import BatchAddForm from "../components/BatchAddForm";
 import ListsManager from "../components/ListsManager";
 import EstateSettingsForm from "../components/EstateSettingsForm";
 import MembersArea from "../components/MembersArea";
+import DistributionArea from "../components/DistributionArea";
 import { useCurrentEstate } from "./EstateLayout";
-import { useEstateItems, useEstateLists } from "../lib/estateHooks";
+import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } from "../lib/estateHooks";
 import { matchesSearch, type GalleryItem } from "../lib/gallery";
-import { groupInterestsByItem, interestsCsv, type InterestRecord } from "../lib/adminInterests";
+import { groupInterestsByItem } from "../lib/adminInterests";
 
 /** /e/:slug/admin — Estate Admins only; others go back to the gallery. */
 export default function AdminPage() {
@@ -26,33 +25,14 @@ function AdminDashboard() {
   const estate = useCurrentEstate();
   const { items, loading: itemsLoading } = useEstateItems(estate.id);
   const lists = useEstateLists(estate.id);
-  const [interests, setInterests] = useState<InterestRecord[] | null>(null);
+  const interests = useEstateInterests(estate.id);
+  const groups = useFamilyGroups(estate.id);
   const [filterCategory, setFilterCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   // null: closed; "new": Add Item; otherwise the Item being edited.
   const [editing, setEditing] = useState<GalleryItem | "new" | null>(null);
   const [batchAdding, setBatchAdding] = useState(false);
 
-  useEffect(() => {
-    getDocs(collection(db, "estates", estate.id, "interests"))
-      .then((snap) =>
-        setInterests(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              itemId: String(data.itemId ?? ""),
-              uid: String(data.uid ?? ""),
-              email: String(data.email ?? ""),
-              displayName: String(data.displayName ?? ""),
-            };
-          })
-        )
-      )
-      .catch((err) => {
-        console.error("Could not load Interests", err);
-        setInterests([]);
-      });
-  }, [estate.id]);
 
   const loading = itemsLoading || interests === null;
   const allInterests = useMemo(() => interests ?? [], [interests]);
@@ -74,17 +54,6 @@ function AdminDashboard() {
   const totalInterests = allInterests.length;
   const itemsWithInterest = interestsByItem.size;
   const uniqueUsers = new Set(allInterests.map((i) => i.uid)).size;
-
-  function exportCsv() {
-    const csv = interestsCsv(filteredItems, allInterests, lists);
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${estate.slug}-interests.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -152,12 +121,6 @@ function AdminDashboard() {
             className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
           >
             Batch add
-          </button>
-          <button
-            onClick={exportCsv}
-            className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
-          >
-            Export CSV
           </button>
         </div>
 
@@ -240,6 +203,10 @@ function AdminDashboard() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {!loading && (
+          <DistributionArea estate={estate} items={items} lists={lists} interests={allInterests} groups={groups} />
         )}
 
         <h3 className="text-xl font-bold text-gray-900 mt-10 mb-4">Categories &amp; Locations</h3>

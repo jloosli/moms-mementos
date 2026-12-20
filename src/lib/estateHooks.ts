@@ -9,6 +9,8 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type { EstateLists, GalleryItem, Photo } from "./gallery";
+import type { InterestRecord } from "./adminInterests";
+import { readDistribution } from "./distribution";
 
 /** Turns an estates/{id}/items doc into the shape the app shows. */
 export function toGalleryItem(id: string, data: DocumentData): GalleryItem {
@@ -22,6 +24,7 @@ export function toGalleryItem(id: string, data: DocumentData): GalleryItem {
     categoryId: data.categoryId ?? null,
     locationId: data.locationId ?? null,
     createdAtMs: createdAt?.toMillis ? createdAt.toMillis() : 0,
+    distribution: readDistribution(data),
   };
 }
 
@@ -74,6 +77,36 @@ export function useEstateLists(estateId: string): EstateLists {
 /** Live Family Groups of one Estate (ID -> name). */
 export function useFamilyGroups(estateId: string): Record<string, string> {
   return useNamedList(estateId, "familyGroups");
+}
+
+/** Live Interests of every Member of one Estate (Estate Admins only). null while loading. */
+export function useEstateInterests(estateId: string): InterestRecord[] | null {
+  const [state, setState] = useState<{ estateId: string; interests: InterestRecord[] } | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "estates", estateId, "interests"),
+        (snap) =>
+          setState({
+            estateId,
+            interests: snap.docs.map((d) => {
+              const data = d.data();
+              return {
+                itemId: String(data.itemId ?? ""),
+                uid: String(data.uid ?? ""),
+                email: String(data.email ?? ""),
+                displayName: String(data.displayName ?? ""),
+              };
+            }),
+          }),
+        (err) => {
+          console.error("Could not load Interests", err);
+          setState({ estateId, interests: [] });
+        }
+      ),
+    [estateId]
+  );
+  return state?.estateId === estateId ? state.interests : null;
 }
 
 /** Live IDs of the Items the signed-in Member is interested in, in one Estate. */

@@ -8,6 +8,8 @@ export interface MyEstate {
   role: Role;
   interestsOpen: boolean;
   welcomeNote: string;
+  /** The person's own Family Group here, once their member record is watched (null: ungrouped). */
+  familyGroupId?: string | null;
 }
 
 export type Landing =

@@ -1,0 +1,132 @@
+import type { AdminItem, InterestRecord } from "./adminInterests";
+import { memberLabel } from "./adminInterests";
+import type { Distribution, DistributionStatus } from "./distribution";
+import type { EstateLists } from "./gallery";
+import { familyGroupOptions } from "./members";
+
+/** The interestedByGroup key for Members in no (existing) Family Group. */
+export const NO_FAMILY_GROUP = "";
+
+export interface DistributionItem extends AdminItem {
+  distribution: Distribution;
+}
+
+/** One row of the Distribution table. */
+export interface DistributionRow {
+  item: DistributionItem;
+  interestCount: number;
+  /** Interested Members by Family Group ID, or NO_FAMILY_GROUP. Groups with none are absent. */
+  interestedByGroup: Map<string, InterestRecord[]>;
+}
+
+/**
+ * The Distribution table: each Item with its interested Members grouped by
+ * Family Group, sorted by Interest count, highest first, then Item number.
+ * memberGroups maps uid to the Member's familyGroupId.
+ */
+export function distributionRows(
+  items: DistributionItem[],
+  interests: InterestRecord[],
+  memberGroups: Map<string, string | null>,
+  groups: Record<string, string>,
+): DistributionRow[] {
+  const rows = new Map<string, DistributionRow>(
+    items.map((item) => [item.id, { item, interestCount: 0, interestedByGroup: new Map() }]),
+  );
+  for (const interest of interests) {
+    const row = rows.get(interest.itemId);
+    if (!row) continue;
+    const groupId = memberGroups.get(interest.uid);
+    const key = groupId && groups[groupId] !== undefined ? groupId : NO_FAMILY_GROUP;
+    const list = row.interestedByGroup.get(key) ?? [];
+    list.push(interest);
+    row.interestedByGroup.set(key, list);
+    row.interestCount++;
+  }
+  return [...rows.values()].sort((a, b) => b.interestCount - a.interestCount || a.item.number - b.item.number);
+}
+
+export interface DistributionFilter {
+  categoryId: string;
+  locationId: string;
+  /** "" for every status. */
+  status: DistributionStatus | "";
+  /** Items this group's Members wanted, plus what it has received; "" for all. */
+  familyGroupId: string;
+}
+
+export const DEFAULT_DISTRIBUTION_FILTER: DistributionFilter = {
+  categoryId: "",
+  locationId: "",
+  status: "undecided",
+  familyGroupId: "",
+};
+
+const wantedBy = (row: DistributionRow, groupId: string) => (row.interestedByGroup.get(groupId)?.length ?? 0) > 0;
+const receivedBy = (row: DistributionRow, groupId: string) =>
+  row.item.distribution.status === "given" && row.item.distribution.recipientFamilyGroupIds.includes(groupId);
+
+export function filterDistributionRows(rows: DistributionRow[], filter: DistributionFilter): DistributionRow[] {
+  return rows.filter(
+    ({ item }, i) =>
+      (!filter.categoryId || item.categoryId === filter.categoryId) &&
+      (!filter.locationId || item.locationId === filter.locationId) &&
+      (!filter.status || item.distribution.status === filter.status) &&
+      (!filter.familyGroupId || wantedBy(rows[i], filter.familyGroupId) || receivedBy(rows[i], filter.familyGroupId)),
+  );
+}
+
+/** Family Group filter choices, by name, with how many Items each wanted and received. */
+export function familyGroupFilterOptions(
+  rows: DistributionRow[],
+  groups: Record<string, string>,
+): { id: string; name: string; wanted: number; received: number }[] {
+  return familyGroupOptions(groups).map(({ id, name }) => ({
+    id,
+    name,
+    wanted: rows.filter((r) => wantedBy(r, id)).length,
+    received: rows.filter((r) => receivedBy(r, id)).length,
+  }));
+}
+
+export const STATUS_LABEL: Record<DistributionStatus, string> = {
+  undecided: "Undecided",
+  given: "Given",
+  notGiven: "Not given",
+};
+
+/** Recipient names, by name. */
+export function recipientNames(d: Distribution, groups: Record<string, string>): string[] {
+  if (d.status !== "given") return [];
+  return d.recipientFamilyGroupIds
+    .map((id) => groups[id] ?? "(deleted Family Group)")
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+
+/**
+ * The Distribution CSV: one row per Item, in the order given, with Item
+ * number, Title, Category, Location, Interest count, a column per Family
+ * Group listing its interested Members, No Family Group, Status, Recipients.
+ */
+export function distributionCsv(rows: DistributionRow[], lists: EstateLists, groups: Record<string, string>): string {
+  const columns = familyGroupOptions(groups);
+  const members = (row: DistributionRow, key: string) => (row.interestedByGroup.get(key) ?? []).map(memberLabel).join("; ");
+  const table = [
+    ["Item number", "Title", "Category", "Location", "Interest count", ...columns.map((g) => g.name), "No Family Group", "Status", "Recipients"],
+    ...rows.map((row) => {
+      const { item } = row;
+      return [
+        String(item.number),
+        item.title,
+        (item.categoryId && lists.categories[item.categoryId]) || "",
+        (item.locationId && lists.locations[item.locationId]) || "",
+        String(row.interestCount),
+        ...columns.map((g) => members(row, g.id)),
+        members(row, NO_FAMILY_GROUP),
+        STATUS_LABEL[item.distribution.status],
+        recipientNames(item.distribution, groups).join("; "),
+      ];
+    }),
+  ];
+  return table.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+}
