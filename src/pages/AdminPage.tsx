@@ -1,146 +1,70 @@
-import { useEffect, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
-import { db, functions } from "../lib/firebase";
-import { useAuth } from "../contexts/AuthContext";
-import Header from "../components/Header";
+import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
+import Header from "../components/Header";
+import ItemForm from "../components/ItemForm";
+import BatchAddForm from "../components/BatchAddForm";
+import ListsManager from "../components/ListsManager";
+import EstateSettingsForm from "../components/EstateSettingsForm";
+import MembersArea from "../components/MembersArea";
+import DistributionArea from "../components/DistributionArea";
+import { useCurrentEstate } from "./EstateLayout";
+import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } from "../lib/estateHooks";
+import { matchesSearch, type GalleryItem } from "../lib/gallery";
+import { groupInterestsByItem } from "../lib/adminInterests";
 
-interface Item {
-  id: string;
-  title: string;
-  category: string;
-  location: string;
-}
-
-interface Interest {
-  id: string;
-  itemId: string;
-  userName: string;
-  userEmail: string;
-}
-
+/** /e/:slug/admin — Estate Admins only; others go back to the gallery. */
 export default function AdminPage() {
-  const { userProfile } = useAuth();
-  const [items, setItems] = useState<Item[]>([]);
-  const [interests, setInterests] = useState<Interest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const estate = useCurrentEstate();
+  if (estate.role !== "estateAdmin") {
+    return <Navigate to={`/e/${estate.slug}/`} replace />;
+  }
+  return <AdminDashboard />;
+}
+
+function AdminDashboard() {
+  const estate = useCurrentEstate();
+  const { items, loading: itemsLoading } = useEstateItems(estate.id);
+  const lists = useEstateLists(estate.id);
+  const interests = useEstateInterests(estate.id);
+  const groups = useFamilyGroups(estate.id);
   const [filterCategory, setFilterCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [syncing, setSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState<string | null>(null);
+  // null: closed; "new": Add Item; otherwise the Item being edited.
+  const [editing, setEditing] = useState<GalleryItem | "new" | null>(null);
+  const [batchAdding, setBatchAdding] = useState(false);
 
-  if (!userProfile?.isAdmin) {
-    return <Navigate to="/" replace />;
-  }
 
-  useEffect(() => {
-    async function fetchAll() {
-      const [itemsSnap, interestsSnap] = await Promise.all([
-        getDocs(collection(db, "items")),
-        getDocs(collection(db, "interests")),
-      ]);
-      setItems(
-        itemsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as Item))
-      );
-      setInterests(
-        interestsSnap.docs.map(
-          (d) => ({ id: d.id, ...d.data() } as Interest)
-        )
-      );
-      setLoading(false);
-    }
-    fetchAll();
-  }, []);
+  const loading = itemsLoading || interests === null;
+  const allInterests = useMemo(() => interests ?? [], [interests]);
+  const interestsByItem = useMemo(() => groupInterestsByItem(allInterests), [allInterests]);
+  const categoryOptions = Object.entries(lists.categories).sort((a, b) => a[1].localeCompare(b[1]));
 
-  const interestsByItem = interests.reduce<
-    Record<string, { userName: string; userEmail: string }[]>
-  >((acc, interest) => {
-    if (!acc[interest.itemId]) acc[interest.itemId] = [];
-    acc[interest.itemId].push({
-      userName: interest.userName,
-      userEmail: interest.userEmail,
-    });
-    return acc;
-  }, {});
+  // Sorted by Interest count, highest first.
+  const filteredItems = items
+    .filter(
+      (item) =>
+        (!filterCategory || item.categoryId === filterCategory) && matchesSearch(item, searchQuery)
+    )
+    .sort(
+      (a, b) =>
+        (interestsByItem.get(b.id)?.length ?? 0) - (interestsByItem.get(a.id)?.length ?? 0) ||
+        a.number - b.number
+    );
 
-  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))].sort();
-
-  let filteredItems = items.filter((item) => {
-    const matchesCategory = !filterCategory || item.category === filterCategory;
-    const matchesSearch =
-      !searchQuery ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.id.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
-
-  // Sort by interest count descending
-  filteredItems = filteredItems.sort(
-    (a, b) =>
-      (interestsByItem[b.id]?.length || 0) -
-      (interestsByItem[a.id]?.length || 0)
-  );
-
-  const totalInterests = interests.length;
-  const itemsWithInterest = Object.keys(interestsByItem).length;
-  const uniqueUsers = new Set(interests.map((i) => i.userEmail)).size;
-
-  async function handleSync() {
-    setSyncing(true);
-    setSyncResult(null);
-    try {
-      const syncAirtable = httpsCallable<
-        Record<string, never>,
-        { synced: number; errors: number; total: number }
-      >(functions, "syncAirtable", { timeout: 300000 });
-      const result = await syncAirtable({});
-      setSyncResult(
-        `Synced ${result.data.synced} of ${result.data.total} items` +
-          (result.data.errors > 0 ? ` (${result.data.errors} errors)` : "")
-      );
-      // Refresh the items list
-      const itemsSnap = await getDocs(collection(db, "items"));
-      setItems(
-        itemsSnap.docs.map((d) => ({ id: d.id, ...d.data() } as Item))
-      );
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      setSyncResult(`Sync failed: ${message}`);
-    } finally {
-      setSyncing(false);
-    }
-  }
-
-  function exportCsv() {
-    const rows = [["Item ID", "Item Title", "Category", "Location", "Interested Users", "Count"]];
-    for (const item of filteredItems) {
-      const users = interestsByItem[item.id] || [];
-      rows.push([
-        item.id,
-        item.title,
-        item.category || "",
-        item.location || "",
-        users.map((u) => `${u.userName} (${u.userEmail})`).join("; "),
-        String(users.length),
-      ]);
-    }
-    const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "moms-mementos-interests.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  const totalInterests = allInterests.length;
+  const itemsWithInterest = interestsByItem.size;
+  const uniqueUsers = new Set(allInterests.map((i) => i.uid)).size;
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
+      <Header estate={estate} />
       <main className="max-w-7xl mx-auto px-4 py-6">
+        <EstateSettingsForm estate={estate} />
+
+        <MembersArea estate={estate} />
+
         <h2 className="text-2xl font-bold text-gray-900 mb-4">
-          Admin — Interest Overview
+          {estate.name} — Items
         </h2>
 
         {/* Stats */}
@@ -169,7 +93,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap gap-3 mb-4 items-center">
           <input
             type="text"
-            placeholder="Search by title or ID..."
+            placeholder="Search by title or Item number..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm flex-1 min-w-[200px] focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -180,38 +104,25 @@ export default function AdminPage() {
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
           >
             <option value="">All Categories</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
+            {categoryOptions.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
               </option>
             ))}
           </select>
           <button
-            onClick={handleSync}
-            disabled={syncing}
-            className="px-4 py-2 bg-green-700 text-white rounded-lg text-sm hover:bg-green-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {syncing ? "Syncing…" : "Sync Airtable"}
-          </button>
-          <button
-            onClick={exportCsv}
+            onClick={() => setEditing("new")}
             className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
           >
-            Export CSV
+            Add Item
+          </button>
+          <button
+            onClick={() => setBatchAdding(true)}
+            className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
+          >
+            Batch add
           </button>
         </div>
-
-        {syncResult && (
-          <div
-            className={`mb-4 px-4 py-2 rounded-lg text-sm ${
-              syncResult.startsWith("Sync failed")
-                ? "bg-red-50 text-red-800 border border-red-200"
-                : "bg-green-50 text-green-800 border border-green-200"
-            }`}
-          >
-            {syncResult}
-          </div>
-        )}
 
         {loading ? (
           <div className="text-center py-12 text-gray-500">Loading...</div>
@@ -221,7 +132,7 @@ export default function AdminPage() {
               <thead className="bg-gray-50 border-b">
                 <tr>
                   <th className="px-4 py-3 font-medium text-gray-700">
-                    Item ID
+                    Item number
                   </th>
                   <th className="px-4 py-3 font-medium text-gray-700">
                     Item
@@ -238,29 +149,32 @@ export default function AdminPage() {
                   <th className="px-4 py-3 font-medium text-gray-700 text-center">
                     Count
                   </th>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Edit</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filteredItems.map((item) => {
-                  const users = interestsByItem[item.id] || [];
+                  const users = interestsByItem.get(item.id) ?? [];
                   return (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 font-mono text-xs text-gray-500">
-                        {item.id}
+                        {item.number}
                       </td>
                       <td className="px-4 py-3 font-medium text-gray-900">
                         {item.title}
                       </td>
                       <td className="px-4 py-3 text-gray-600">
-                        {item.category}
+                        {(item.categoryId && lists.categories[item.categoryId]) || ""}
                       </td>
                       <td className="px-4 py-3 text-gray-600">
-                        {item.location}
+                        {(item.locationId && lists.locations[item.locationId]) || ""}
                       </td>
                       <td className="px-4 py-3 text-gray-600">
                         {users.length > 0
                           ? users
-                              .map((u) => u.userName || u.userEmail)
+                              .map((u) => u.displayName || u.email)
                               .join(", ")
                           : "—"}
                       </td>
@@ -275,6 +189,14 @@ export default function AdminPage() {
                           {users.length}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => setEditing(item)}
+                          className="text-purple-700 hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -282,7 +204,23 @@ export default function AdminPage() {
             </table>
           </div>
         )}
+
+        {!loading && (
+          <DistributionArea estate={estate} items={items} lists={lists} interests={allInterests} groups={groups} />
+        )}
+
+        <h3 className="text-xl font-bold text-gray-900 mt-10 mb-4">Categories &amp; Locations</h3>
+        <ListsManager estateId={estate.id} lists={lists} items={items} />
       </main>
+      {editing && (
+        <ItemForm
+          estateId={estate.id}
+          lists={lists}
+          item={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {batchAdding && <BatchAddForm estateId={estate.id} lists={lists} onClose={() => setBatchAdding(false)} />}
     </div>
   );
 }

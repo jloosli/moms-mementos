@@ -1,33 +1,38 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import type { ReactNode } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { MyEstatesProvider } from "./contexts/MyEstatesContext";
+import { LoadingScreen } from "./components/Screens";
+import { safeReturnPath } from "./lib/returnPath";
 import LoginPage from "./pages/LoginPage";
+import LandingPage from "./pages/LandingPage";
+import EstatePickerPage from "./pages/EstatePickerPage";
+import EstateLayout from "./pages/EstateLayout";
 import GalleryPage from "./pages/GalleryPage";
 import AdminPage from "./pages/AdminPage";
-import type { ReactNode } from "react";
 
+/** Signed-out visitors go to sign-in, remembering the deep link. */
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-gray-500">Loading...</div>
-      </div>
-    );
+  const location = useLocation();
+  if (loading) return <LoadingScreen />;
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
-  if (!user) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
+/** After sign-in, return to the deep link that sent the visitor here. */
 function PublicRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-gray-500">Loading...</div>
-      </div>
-    );
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  if (loading) return <LoadingScreen />;
+  if (user) {
+    // An emailed sign-in link carries the deep link as ?from=.
+    const from = (location.state as { from?: string } | null)?.from ?? searchParams.get("from");
+    return <Navigate to={safeReturnPath(from)} replace />;
   }
-  if (user) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -35,32 +40,47 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route
-            path="/login"
-            element={
-              <PublicRoute>
-                <LoginPage />
-              </PublicRoute>
-            }
-          />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <GalleryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute>
-                <AdminPage />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
+        <MyEstatesProvider>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <PublicRoute>
+                  <LoginPage />
+                </PublicRoute>
+              }
+            />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <LandingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/estates"
+              element={
+                <ProtectedRoute>
+                  <EstatePickerPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/e/:slug"
+              element={
+                <ProtectedRoute>
+                  <EstateLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<GalleryPage />} />
+              <Route path="admin" element={<AdminPage />} />
+            </Route>
+            <Route path="/admin" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </MyEstatesProvider>
       </AuthProvider>
     </BrowserRouter>
   );

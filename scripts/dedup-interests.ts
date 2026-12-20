@@ -1,5 +1,8 @@
 /**
- * One-time script to remove duplicate interest records.
+ * One-time script to remove duplicate interest records from the LEGACY top-level
+ * interests collection, in the pre-Estate database literally named "default" (not
+ * "(default)"). Estate Interests can't be duplicated (their ID is {uid}_{itemId}),
+ * so this is only useful before scripts/migrate-to-estates runs.
  *
  * Usage:
  *   npx tsx scripts/dedup-interests.ts
@@ -9,30 +12,18 @@
  *   Run `gcloud auth application-default login` first
  */
 
-import { initializeApp, cert, type ServiceAccount } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
-import * as fs from "fs";
+import { initAdmin } from "./estates/admin";
+import { LEGACY_DATABASE_ID } from "./estates/databaseId";
 
 const dryRun = process.argv.includes("--dry-run");
 
-const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-let firebaseConfig: { projectId: string; credential?: ReturnType<typeof cert> } = {
-  projectId: "moms-mementos",
-};
-if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
-  const sa = JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"));
-  firebaseConfig.credential = cert(sa as ServiceAccount);
-}
-
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app, "default");
-db.settings({ preferRest: true });
+const { db } = initAdmin(LEGACY_DATABASE_ID);
 
 async function main() {
   const snap = await db.collection("interests").get();
   console.log(`Total interest documents: ${snap.size}`);
 
-  const grouped = new Map<string, { id: string; createdAt: any }[]>();
+  const grouped = new Map<string, { id: string; createdAt?: { toMillis?: () => number } }[]>();
   for (const doc of snap.docs) {
     const data = doc.data();
     const key = `${data.userId}::${data.itemId}`;

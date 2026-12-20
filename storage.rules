@@ -1,9 +1,26 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /items/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if false;
+    // Membership is read from Firestore, so removal takes effect at once.
+    function memberDoc(estateId) {
+      return /databases/(default)/documents/estates/$(estateId)/members/$(request.auth.uid);
+    }
+
+    // exists() first: get() on a missing doc logs a "Null value error".
+    function isEstateAdmin(estateId) {
+      return request.auth != null &&
+        firestore.exists(memberDoc(estateId)) &&
+        firestore.get(memberDoc(estateId)).data.role == 'estateAdmin';
+    }
+
+    // Item photos: estates/{estateId}/items/{itemId}/{fileId}. Members read;
+    // Estate Admins upload images (up to 20 MB) and delete.
+    match /estates/{estateId}/items/{itemId}/{fileId} {
+      allow read: if request.auth != null && firestore.exists(memberDoc(estateId));
+      allow delete: if isEstateAdmin(estateId);
+      allow create, update: if isEstateAdmin(estateId) &&
+        request.resource.contentType.matches('image/.*') &&
+        request.resource.size < 20 * 1024 * 1024;
     }
   }
 }

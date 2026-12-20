@@ -1,0 +1,63 @@
+import { useEffect, useMemo, useState } from "react";
+import { collection, onSnapshot } from "firebase/firestore";
+import type { InterestRecord } from "./adminInterests";
+import { watchEstateInterests } from "./estateHooks";
+import { toRole } from "./estates";
+import { db } from "./firebase";
+import type { PendingInvite } from "./inviteData";
+import { interestCountsByUid, type MemberRecord } from "./members";
+
+/** Live member records, pending Invites and Interest counts per Member of an Estate (Estate Admins only). */
+export function useMembersAndInvites(estateId: string) {
+  const [members, setMembers] = useState<MemberRecord[] | null>(null);
+  const [invites, setInvites] = useState<PendingInvite[] | null>(null);
+  const [interests, setInterests] = useState<InterestRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onError = (err: Error) => setError(err.message);
+    const stopMembers = onSnapshot(
+      collection(db, "estates", estateId, "members"),
+      (snap) =>
+        setMembers(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              uid: d.id,
+              displayName: String(data.displayName ?? ""),
+              email: String(data.email ?? ""),
+              role: toRole(data.role),
+              familyGroupId: typeof data.familyGroupId === "string" ? data.familyGroupId : null,
+            };
+          }),
+        ),
+      onError,
+    );
+    const stopInvites = onSnapshot(
+      collection(db, "estates", estateId, "invites"),
+      (snap) =>
+        setInvites(
+          snap.docs.map((d) => ({
+            email: d.id,
+            role: toRole(d.data().role),
+          })),
+        ),
+      onError,
+    );
+    const stopInterests = watchEstateInterests(estateId, setInterests, onError);
+    return () => {
+      stopMembers();
+      stopInvites();
+      stopInterests();
+    };
+  }, [estateId]);
+
+  const interestCounts = useMemo(() => interestCountsByUid(interests ?? []), [interests]);
+  return {
+    members: members ?? [],
+    invites: invites ?? [],
+    interestCounts,
+    loading: members === null || invites === null || interests === null,
+    error,
+  };
+}

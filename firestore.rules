@@ -1,23 +1,151 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /items/{itemId} {
-      allow read: if request.auth != null;
-      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    // Membership lives only in estates/{estateId}/members/{uid}. Checking it
+    // with exists()/get() on every request means removal takes effect at once.
+    function signedIn() {
+      return request.auth != null;
     }
-    match /interests/{interestId} {
-      allow read: if request.auth != null &&
-        (resource.data.userId == request.auth.uid ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true);
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    function memberPath(estateId) {
+      return /databases/$(database)/documents/estates/$(estateId)/members/$(request.auth.uid);
     }
+    function isMember(estateId) {
+      return signedIn() && exists(memberPath(estateId));
+    }
+    function isEstateAdmin(estateId) {
+      return isMember(estateId) && get(memberPath(estateId)).data.role == 'estateAdmin';
+    }
+    function estatePath(estateId) {
+      return /databases/$(database)/documents/estates/$(estateId);
+    }
+    // Estate settings as they would be after a write. welcomeNote is optional.
+    function validSettings(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        (!('welcomeNote' in data) || (data.welcomeNote is string && data.welcomeNote.size() <= 5000)) &&
+        data.interestsOpen is bool;
+    }
+    function interestsOpen(estateId) {
+      return get(/databases/$(database)/documents/estates/$(estateId)).data.interestsOpen == true;
+    }
+
+    // "Which Estates am I in?": a collection-group query on members where
+    // uid == me. Only your own member records match.
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /estates/{estateId} {
+      allow read: if isMember(estateId);
+      // Settings (and the Item counter, bumped when Items are created).
+      // Never the slug; Estates are created and deleted by Operator scripts.
+      // The counter only goes up, so Item numbers are never reused.
+      allow update: if isEstateAdmin(estateId) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'welcomeNote', 'interestsOpen', 'itemCounter']) &&
+        request.resource.data.get('itemCounter', 0) >= resource.data.get('itemCounter', 0) &&
+        validSettings(request.resource.data);
+
+      // Member records are written by Cloud Functions (joining, role changes,
+      // removal and leaving), except a Member's Family Group: Estate Admins
+      // set or clear familyGroupId, and nothing else, through the client.
+      match /members/{uid} {
+        allow read: if (signedIn() && request.auth.uid == uid) || isEstateAdmin(estateId);
+        allow update: if isEstateAdmin(estateId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyGroupId']) &&
+          validFamilyGroupId(estateId, request.resource.data.get('familyGroupId', null));
+      }
+      // No group, or one that exists once the write is done.
+      function validFamilyGroupId(estateId, groupId) {
+        return groupId == null || (groupId is string &&
+          existsAfter(/databases/$(database)/documents/estates/$(estateId)/familyGroups/$(groupId)));
+      }
+
+      // A new Item takes a number the same write claims by bumping the
+      // Estate counter (several Items may share one bump, numbered in turn).
+      // Numbers never change afterwards. Titles are required.
+      function hasTitle() {
+        return request.resource.data.title is string &&
+          request.resource.data.title.trim().size() > 0;
+      }
+      // Distribution: undecided or notGiven with no Recipients, or given to
+      // one or more Family Groups (several means shared). Missing fields
+      // read as undecided.
+      function validDistribution(data) {
+        let status = data.get('distributionStatus', 'undecided');
+        let recipients = data.get('recipientFamilyGroupIds', []);
+        return status in ['undecided', 'given', 'notGiven'] &&
+          recipients is list &&
+          (status == 'given') == (recipients.size() > 0);
+      }
+      match /items/{itemId} {
+        allow read: if isMember(estateId);
+        allow create: if isEstateAdmin(estateId) && hasTitle() && validDistribution(request.resource.data) &&
+          request.resource.data.number is int &&
+          request.resource.data.number > get(estatePath(estateId)).data.get('itemCounter', 0) &&
+          request.resource.data.number <= getAfter(estatePath(estateId)).data.get('itemCounter', 0);
+        allow update: if isEstateAdmin(estateId) && hasTitle() && validDistribution(request.resource.data) &&
+          request.resource.data.number == resource.data.number;
+        allow delete: if isEstateAdmin(estateId);
+      }
+      match /categories/{entryId} {
+        allow read: if isMember(estateId);
+        allow write: if isEstateAdmin(estateId);
+      }
+      match /locations/{entryId} {
+        allow read: if isMember(estateId);
+        allow write: if isEstateAdmin(estateId);
+      }
+      // Family Groups hold only a name; Members are put in one through
+      // familyGroupId on their member record.
+      match /familyGroups/{groupId} {
+        allow read: if isMember(estateId);
+        allow create, update: if isEstateAdmin(estateId) &&
+          request.resource.data.keys().hasOnly(['name']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.trim().size() > 0 &&
+          request.resource.data.name.size() <= 200;
+        allow delete: if isEstateAdmin(estateId);
+      }
+      // Invites are keyed by the lower-cased address. Estate Admins create,
+      // read and revoke them; the acceptInvites Cloud Function turns them into
+      // member records. They are never edited: revoke and re-invite instead.
+      match /invites/{email} {
+        allow read, delete: if isEstateAdmin(estateId);
+        allow create: if isEstateAdmin(estateId) &&
+          request.resource.data.keys().hasOnly(['email', 'role', 'invitedBy', 'createdAt']) &&
+          request.resource.data.email == email &&
+          email == email.lower() &&
+          request.resource.data.role in ['member', 'estateAdmin'] &&
+          request.resource.data.invitedBy == request.auth.uid &&
+          request.resource.data.createdAt == request.time;
+      }
+
+      // Interest IDs are {uid}_{itemId}. Members manage only their own, and
+      // only while Interests are open; Estate Admins read them all.
+      match /interests/{interestId} {
+        allow read: if isEstateAdmin(estateId) ||
+          (isMember(estateId) && resource.data.uid == request.auth.uid);
+        allow create: if isMember(estateId) && interestsOpen(estateId) &&
+          request.resource.data.uid == request.auth.uid &&
+          interestId == request.auth.uid + '_' + request.resource.data.itemId &&
+          request.resource.data.keys().hasOnly(['uid', 'itemId', 'email', 'displayName', 'createdAt']) &&
+          request.resource.data.createdAt == request.time &&
+          exists(/databases/$(database)/documents/estates/$(estateId)/items/$(request.resource.data.itemId));
+        allow delete: if (isMember(estateId) && interestsOpen(estateId) &&
+          resource.data.uid == request.auth.uid) ||
+          // Deleting an Item takes its Interests with it: in the same write,
+          // or afterwards for any left behind.
+          (isEstateAdmin(estateId) &&
+            !existsAfter(/databases/$(database)/documents/estates/$(estateId)/items/$(resource.data.itemId)));
+      }
+    }
+
+    // Profile only; roles never live here.
     match /users/{userId} {
-      allow read: if request.auth != null &&
-        (request.auth.uid == userId ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true);
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && request.auth.uid == userId &&
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId &&
+        !('isAdmin' in request.resource.data);
+      allow update: if signedIn() && request.auth.uid == userId &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']);
     }
   }

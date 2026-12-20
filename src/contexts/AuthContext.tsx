@@ -5,63 +5,64 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import {
+  isSignInWithEmailLink,
+  onAuthStateChanged,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, googleProvider } from "../lib/firebase";
+import { emailLinkContinueUrl } from "../lib/returnPath";
 
-interface UserProfile {
-  email: string;
-  displayName: string;
-  isAdmin: boolean;
-}
+// The address an emailed sign-in link was sent to, so opening the link in the
+// same browser needn't ask for it again.
+const EMAIL_FOR_SIGN_IN = "emailForSignIn";
 
 interface AuthContextType {
   user: User | null;
-  userProfile: UserProfile | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
+  /** Emails a passwordless sign-in link that returns to `from` once used. */
+  sendSignInLink: (email: string, from?: string | null) => Promise<void>;
+  /** Whether the current page was opened from an emailed sign-in link. */
+  isSignInLink: () => boolean;
+  /** The address the link was requested for in this browser, if known. */
+  emailForSignInLink: () => string | null;
+  completeSignInLink: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>(null!);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   return useContext(AuthContext);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setLoading(false);
       if (firebaseUser) {
-        const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
-        if (userDoc.exists()) {
-          setUserProfile(userDoc.data() as UserProfile);
-          await setDoc(
-            doc(db, "users", firebaseUser.uid),
-            { lastLogin: serverTimestamp() },
-            { merge: true }
-          );
-        } else {
-          const profile: UserProfile = {
+        // users/{uid} is a profile only; roles live on Estate member records.
+        setDoc(
+          doc(db, "users", firebaseUser.uid),
+          {
             email: firebaseUser.email || "",
             displayName: firebaseUser.displayName || "",
-            isAdmin: false,
-          };
-          await setDoc(doc(db, "users", firebaseUser.uid), {
-            ...profile,
             lastLogin: serverTimestamp(),
-          });
-          setUserProfile(profile);
-        }
-      } else {
-        setUserProfile(null);
+          },
+          { merge: true }
+        ).catch((err) => console.warn("Could not update profile", err));
       }
-      setLoading(false);
     });
     return unsubscribe;
   }, []);
@@ -70,14 +71,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signInWithPopup(auth, googleProvider);
   }
 
+  async function sendSignInLink(email: string, from?: string | null) {
+    await sendSignInLinkToEmail(auth, email, {
+      url: emailLinkContinueUrl(window.location.origin, from),
+      handleCodeInApp: true,
+    });
+    window.localStorage.setItem(EMAIL_FOR_SIGN_IN, email);
+  }
+
+  function isSignInLink() {
+    return isSignInWithEmailLink(auth, window.location.href);
+  }
+
+  function emailForSignInLink() {
+    return window.localStorage.getItem(EMAIL_FOR_SIGN_IN);
+  }
+
+  async function completeSignInLink(email: string) {
+    await signInWithEmailLink(auth, email, window.location.href);
+    window.localStorage.removeItem(EMAIL_FOR_SIGN_IN);
+  }
+
   async function logout() {
     await signOut(auth);
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user, userProfile, loading, signInWithGoogle, logout }}
-    >
+    <AuthContext.Provider value={{
+        user,
+        loading,
+        signInWithGoogle,
+        sendSignInLink,
+        isSignInLink,
+        emailForSignInLink,
+        completeSignInLink,
+        logout,
+      }}>
       {children}
     </AuthContext.Provider>
   );
