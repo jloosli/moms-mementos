@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useMyEstates } from "../contexts/MyEstatesContext";
@@ -16,6 +16,29 @@ export default function Header({ estate }: { estate?: MyEstate }) {
   const estates = withLiveEstate(myEstates, estate);
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuArea = useRef<HTMLDivElement>(null);
+
+  // While the small-screen menu is open, Escape or a press outside it closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    }
+    function onPointerDown(e: PointerEvent) {
+      if (!menuArea.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [menuOpen]);
 
   async function onLeave() {
     if (!estate || !user) return;
@@ -35,9 +58,9 @@ export default function Header({ estate }: { estate?: MyEstate }) {
 
   return (
     <header className="bg-purple-700 text-white shadow-md">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link to="/" className="text-xl font-bold hover:text-purple-200 transition-colors whitespace-nowrap">
+      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <Link to="/" className="text-lg sm:text-xl font-bold hover:text-purple-200 transition-colors whitespace-nowrap">
             Mom's Mementos
           </Link>
           {estate &&
@@ -63,7 +86,8 @@ export default function Header({ estate }: { estate?: MyEstate }) {
               </Link>
             ))}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 ml-auto">
+        {/* Wide screens: the actions sit in the row. */}
+        <div className="hidden lg:flex items-center gap-4">
           {estate?.role === "estateAdmin" && (
             <Link
               to={`/e/${estate.slug}/admin`}
@@ -81,15 +105,63 @@ export default function Header({ estate }: { estate?: MyEstate }) {
               Leave this Estate
             </button>
           )}
-          <span className="text-sm text-purple-200 hidden sm:inline">
-            {user?.displayName || user?.email}
-          </span>
+          <span className="text-sm text-purple-200 truncate max-w-48">{user?.displayName || user?.email}</span>
           <button
             onClick={logout}
             className="text-sm bg-purple-800 hover:bg-purple-900 px-3 py-1.5 rounded transition-colors cursor-pointer whitespace-nowrap"
           >
             Sign Out
           </button>
+        </div>
+        {/* Small screens: the actions fold into a menu. */}
+        <div ref={menuArea} className="relative lg:hidden shrink-0">
+          <button
+            ref={menuButton}
+            type="button"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((open) => !open)}
+            className="p-2 -mr-2 rounded hover:bg-purple-600 cursor-pointer"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+          <div
+            id={menuId}
+            hidden={!menuOpen}
+            className="absolute right-0 top-full mt-2 z-50 w-56 rounded-lg bg-white text-gray-800 shadow-lg ring-1 ring-black/10 py-1"
+          >
+            <p className="px-4 py-2 text-xs text-gray-500 truncate border-b border-gray-100">{user?.displayName || user?.email}</p>
+            {estate?.role === "estateAdmin" && (
+              <Link
+                to={`/e/${estate.slug}/admin`}
+                onClick={() => setMenuOpen(false)}
+                className="block px-4 py-2.5 text-sm hover:bg-purple-50"
+              >
+                Admin
+              </Link>
+            )}
+            {estate && (
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  onLeave();
+                }}
+                disabled={leaving}
+                className="block w-full text-left px-4 py-2.5 text-sm hover:bg-purple-50 cursor-pointer disabled:opacity-50"
+              >
+                Leave this Estate
+              </button>
+            )}
+            <button
+              onClick={logout}
+              className="block w-full text-left px-4 py-2.5 text-sm hover:bg-purple-50 cursor-pointer border-t border-gray-100"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     </header>
