@@ -28,6 +28,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import * as fs from "fs";
 import { deleteOld, migrate } from "./migrate-to-estates/run";
+import { DATABASE_ID } from "./estates/databaseId";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -53,7 +54,7 @@ if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
 }
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app, "default");
+const db = getFirestore(app, DATABASE_ID);
 db.settings({ preferRest: true });
 const bucket = getStorage(app).bucket("moms-mementos.firebasestorage.app");
 

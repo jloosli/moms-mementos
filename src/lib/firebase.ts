@@ -13,9 +13,16 @@ const firebaseConfig = {
   appId: "1:713323110976:web:b9179dc7890b32d23cf5a5",
 };
 
+/**
+ * The Firestore database ID the app uses: the one place it is named, so moving
+ * between the database literally named "default" (where production data is
+ * now) and "(default)" is a one-line change.
+ */
+export const DATABASE_ID = "default";
+
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = initializeFirestore(app, {}, "default");
+export const db = initializeFirestore(app, {}, DATABASE_ID);
 export const googleProvider = new GoogleAuthProvider();
 export const functions = getFunctions(app);
 export const storage = getStorage(app);

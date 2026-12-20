@@ -7,9 +7,9 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { deleteOld, migrate, verifyMigration, type FetchFn } from "./run";
+import { DATABASE_ID as DATABASE } from "../estates/databaseId";
 
 const PROJECT = "demo-moms-mementos";
-const DATABASE = "default";
 const app = initializeApp({ projectId: PROJECT }, "migrate-test");
 const db = getFirestore(app, DATABASE);
 const bucket = getStorage(app).bucket(`${PROJECT}.appspot.com`);

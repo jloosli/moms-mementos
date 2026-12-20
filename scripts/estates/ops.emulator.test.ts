@@ -10,9 +10,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createEstate, deleteEstate, updateEstate } from "./ops";
+import { DATABASE_ID as DATABASE } from "./databaseId";
 
 const PROJECT = "demo-moms-mementos";
-const DATABASE = "default";
 const app = initializeApp({ projectId: PROJECT }, "estate-ops-test");
 const db = getFirestore(app, DATABASE);
 // The scripts run with preferRest, which changes how transactions behave on the emulator.

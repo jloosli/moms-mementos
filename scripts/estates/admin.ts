@@ -11,6 +11,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import * as fs from "node:fs";
 import { parseArgs, type ParseArgsConfig } from "node:util";
+import { DATABASE_ID } from "./databaseId";
 
 export function initAdmin() {
   const projectId = process.env.GCLOUD_PROJECT ?? "moms-mementos";
@@ -20,8 +21,7 @@ export function initAdmin() {
     config.credential = cert(JSON.parse(fs.readFileSync(serviceAccountPath, "utf8")) as ServiceAccount);
   }
   const app = initializeApp(config);
-  // The production database ID is literally "default", as in the other scripts.
-  const db = getFirestore(app, "default");
+  const db = getFirestore(app, DATABASE_ID);
   db.settings({ preferRest: true });
   const bucket = getStorage(app).bucket(process.env.STORAGE_BUCKET ?? `${projectId}.firebasestorage.app`);
   return { db, bucket };
