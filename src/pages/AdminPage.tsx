@@ -11,13 +11,17 @@ import { useCurrentEstate } from "./EstateLayout";
 import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } from "../lib/estateHooks";
 import { matchesSearch, type GalleryItem } from "../lib/gallery";
 import { groupInterestsByItem } from "../lib/adminInterests";
+import { useSearchParams } from "react-router-dom"; // PROTOTYPE
+import WideAreasPrototype from "./WideAreas.prototype"; // PROTOTYPE
 
 /** /e/:slug/admin — Estate Admins only; others go back to the gallery. */
 export default function AdminPage() {
   const estate = useCurrentEstate();
+  const [protoParams] = useSearchParams(); // PROTOTYPE
   if (estate.role !== "estateAdmin") {
     return <Navigate to={`/e/${estate.slug}/`} replace />;
   }
+  if (!import.meta.env.PROD && protoParams.get("proto") === "wide") return <WideAreasPrototype />; // PROTOTYPE
   return <AdminDashboard />;
 }
 
