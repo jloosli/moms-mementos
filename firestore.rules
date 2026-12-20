@@ -134,9 +134,10 @@ service cloud.firestore {
         allow delete: if (isMember(estateId) && interestsOpen(estateId) &&
           resource.data.uid == request.auth.uid) ||
           // Deleting an Item takes its Interests with it: in the same write,
-          // or afterwards for any left behind.
-          (isEstateAdmin(estateId) &&
-            !existsAfter(/databases/$(database)/documents/estates/$(estateId)/items/$(resource.data.itemId)));
+          // or afterwards for any left behind. An Interest its Member already
+          // withdrew is gone, so deleting it again is a harmless no-op.
+          (isEstateAdmin(estateId) && (resource == null ||
+            !existsAfter(/databases/$(database)/documents/estates/$(estateId)/items/$(resource.data.itemId))));
       }
     }
 

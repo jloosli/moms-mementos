@@ -12,6 +12,7 @@ import {
   removeListEntry,
   renameListEntry,
   updateItem,
+  ItemPhotosChangedError,
   type ItemStore,
 } from '../../src/lib/itemAdmin'
 
@@ -196,6 +197,41 @@ describe('editing an Item', () => {
     const added = new TextDecoder().decode(await getBytes(ref(store('alice').storage, after.photos[1].path)))
     expect(added).toBe('four')
     await expect(getBytes(ref(store('admin').storage, two.path))).rejects.toMatchObject({ code: 'storage/object-not-found' })
+  })
+})
+
+describe('two Estate Admins editing one Item', () => {
+  it("refuses a save whose photos are out of date, so a photo the other removed isn't restored", async () => {
+    const { id } = await createItem(store('admin'), draft({ photos: [jpeg('one'), jpeg('two')] }))
+    const opened = (await readAs('admin', `estates/portia/items/${id}`))!
+    const [one, two] = opened.photos
+
+    // The other Estate Admin removes photo two (its object is deleted)...
+    await updateItem(store('admin'), id, draft({ photos: [{ photo: one }] }), opened.photos)
+    // ...then the first saves the form they opened earlier, still showing it.
+    await expect(
+      updateItem(store('admin'), id, draft({ title: 'Stale', photos: [{ photo: one }, { photo: two }, jpeg('three')] }), opened.photos),
+    ).rejects.toBeInstanceOf(ItemPhotosChangedError)
+
+    const after = (await readAs('alice', `estates/portia/items/${id}`))!
+    expect(after.title).toBe('Clock')
+    expect(after.photos).toEqual([one])
+    expect(await storedPaths(`estates/portia/items/${id}`)).toEqual([one.path])
+  })
+})
+
+describe('a save whose photos already match what it writes', () => {
+  it("isn't a conflict, e.g. a retry after its own commit, or the same change made by the other Estate Admin", async () => {
+    const { id } = await createItem(store('admin'), draft({ photos: [jpeg('one'), jpeg('two')] }))
+    const opened = (await readAs('admin', `estates/portia/items/${id}`))!
+    const [one] = opened.photos
+    await updateItem(store('admin'), id, draft({ photos: [{ photo: one }] }), opened.photos)
+
+    await updateItem(store('admin'), id, draft({ title: 'Mantel clock', photos: [{ photo: one }] }), opened.photos)
+
+    const after = (await readAs('alice', `estates/portia/items/${id}`))!
+    expect(after.title).toBe('Mantel clock')
+    expect(after.photos).toEqual([one])
   })
 })
 

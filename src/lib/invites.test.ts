@@ -52,4 +52,10 @@ describe("mailtoHref", () => {
       "mailto:foo@example.com?subject=Hi%20%26%20welcome&body=Line%201%0D%0ALine%202%3F",
     );
   });
+
+  it("percent-encodes the address, keeping its @", () => {
+    expect(mailtoHref({ email: "ann#family@example.com", subject: "s", body: "b" })).toBe(
+      "mailto:ann%23family@example.com?subject=s&body=b",
+    );
+  });
 });

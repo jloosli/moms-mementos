@@ -38,8 +38,13 @@ export function inviteMessage(opts: {
   };
 }
 
-/** A mailto: link with the address, subject and body filled in (line breaks as CRLF, per RFC 6068). */
+/**
+ * A mailto: link with the address, subject and body filled in (line breaks as
+ * CRLF, per RFC 6068). The address is percent-encoded on each side of its last @.
+ */
 export function mailtoHref(opts: { email: string; subject: string; body: string }): string {
   const enc = (s: string) => encodeURIComponent(s.replace(/\r?\n/g, "\r\n"));
-  return `mailto:${opts.email}?subject=${enc(opts.subject)}&body=${enc(opts.body)}`;
+  const at = opts.email.lastIndexOf("@");
+  const to = at < 0 ? enc(opts.email) : `${enc(opts.email.slice(0, at))}@${enc(opts.email.slice(at + 1))}`;
+  return `mailto:${to}?subject=${enc(opts.subject)}&body=${enc(opts.body)}`;
 }

@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getCountFromServer,
+  getDoc,
   getDocs,
   query,
   runTransaction,
@@ -144,9 +145,32 @@ export async function createItems(store: ItemStore, drafts: ItemDraft[]): Promis
   }
 }
 
+/** Another Estate Admin changed the Item's photos after this form was opened. */
+export class ItemPhotosChangedError extends Error {
+  constructor() {
+    super("Someone else changed this Item's photos. Close it and open it again to see their changes.");
+    this.name = "ItemPhotosChangedError";
+  }
+}
+
+/** The Item was deleted (by another Estate Admin) while it was being edited. */
+export class ItemDeletedError extends Error {
+  constructor() {
+    super("This Item has been deleted.");
+    this.name = "ItemDeletedError";
+  }
+}
+
+const samePhotos = (a: Photo[], b: Photo[]) => a.length === b.length && a.every((p, i) => p.path === b[i].path);
+
 /**
  * Saves an edited Item: uploads new photos, writes the fields and the new
- * photo order, then deletes photos the form removed (from `previousPhotos`).
+ * photo order, then deletes photos the form removed (from `previousPhotos`),
+ * best-effort.
+ * The write is a transaction that refuses (ItemPhotosChangedError) when the
+ * saved photos match neither `previousPhotos` nor the photos being saved, so
+ * a save from a stale form can't bring back a photo another Estate Admin
+ * deleted.
  */
 export async function updateItem(
   store: ItemStore,
@@ -157,13 +181,42 @@ export async function updateItem(
   if (!draft.title.trim()) throw new Error("An Item needs a title.");
   const { photos, uploaded } = await resolvePhotos(store, itemId, draft.photos);
   try {
-    await updateDoc(doc(store.db, "estates", store.estateId, "items", itemId), itemFields(draft, photos));
+    const itemRef = doc(store.db, "estates", store.estateId, "items", itemId);
+    await runTransaction(store.db, async (tx) => {
+      const current = await tx.get(itemRef);
+      if (!current.exists()) throw new ItemDeletedError();
+      const saved = (current.data()?.photos as Photo[] | undefined) ?? [];
+      // Already showing this save's photos (its own commit, retried after a
+      // lost reply, or the same change by someone else) isn't a conflict.
+      if (!samePhotos(saved, previousPhotos) && !samePhotos(saved, photos)) {
+        throw new ItemPhotosChangedError();
+      }
+      tx.update(itemRef, itemFields(draft, photos));
+    });
   } catch (err) {
-    await deletePhotos(store, uploaded).catch(() => {});
+    // An attempt may have committed before a later one failed (a lost
+    // reply, then a retry), so only delete uploads the Item doesn't use.
+    await deletePhotos(store, await unusedBy(store, itemId, uploaded)).catch(() => {});
     throw err;
   }
+  // The save has committed; a failed cleanup only leaves an unused object
+  // behind, so it mustn't report the save as failed (a retry would then
+  // look like someone else's change).
   const kept = new Set(photos.map((p) => p.path));
-  await deletePhotos(store, previousPhotos.filter((p) => !kept.has(p.path)));
+  await deletePhotos(store, previousPhotos.filter((p) => !kept.has(p.path))).catch((err) =>
+    console.warn("Saved the Item, but couldn't delete its removed photos", err),
+  );
+}
+
+/** The photos the Item, as saved now, doesn't use; none if it can't be read. */
+async function unusedBy(store: ItemStore, itemId: string, photos: Photo[]): Promise<Photo[]> {
+  try {
+    const saved = (await getDoc(doc(store.db, "estates", store.estateId, "items", itemId))).data()?.photos as Photo[] | undefined;
+    const used = new Set((saved ?? []).map((p) => p.path));
+    return photos.filter((p) => !used.has(p.path));
+  } catch {
+    return [];
+  }
 }
 
 function interestsOf(store: ItemStore, itemId: string) {

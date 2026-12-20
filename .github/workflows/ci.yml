@@ -1,7 +1,10 @@
 name: CI
 
+# Every pull request (including into integration branches), and main itself
+# after a merge.
 on:
   pull_request:
+  push:
     branches: [main]
 
 jobs:

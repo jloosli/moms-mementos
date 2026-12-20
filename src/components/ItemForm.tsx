@@ -6,12 +6,15 @@ import {
   createItem,
   deleteItem,
   updateItem,
+  ItemDeletedError,
+  ItemPhotosChangedError,
   type ListName,
   type PhotoDraft,
 } from "../lib/itemAdmin";
 import { itemStore } from "../lib/itemStore";
 import { movePhoto, resizeToJpeg } from "../lib/photoDrafts";
 import { byName, type NamesById } from "../lib/names";
+import Modal from "./Modal";
 
 interface PhotoEntry {
   key: string;
@@ -99,7 +102,11 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
       close();
     } catch (err) {
       console.error(err);
-      setError("The Item couldn't be saved. Please try again.");
+      setError(
+        err instanceof ItemPhotosChangedError || err instanceof ItemDeletedError
+          ? err.message
+          : "The Item couldn't be saved. Please try again."
+      );
       setBusy(null);
     }
   }
@@ -129,8 +136,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center overflow-y-auto p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="item-form-title" className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
+    <Modal labelledBy="item-form-title" onClose={close} busy={!!busy} panelClassName="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
         <h2 id="item-form-title" className="text-xl font-bold text-gray-900 mb-4">
           {item ? `Edit Item #${item.number}` : "Add Item"}
         </h2>
@@ -181,7 +187,8 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
           </div>
         </div>
 
-        {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
+        {/* Always mounted, so screen readers announce a new error. */}
+        <p role="alert" className="mt-4 text-sm text-red-700 empty:sr-only">{error}</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {item && (
@@ -197,8 +204,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
             {item ? "Save" : "Add Item"}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -273,7 +279,7 @@ function ListPicker({
           </button>
         </div>
       )}
-      {error && <p className="mt-1 text-red-700">{error}</p>}
+      <p role="alert" className="mt-1 text-red-700 empty:sr-only">{error}</p>
     </div>
   );
 }
