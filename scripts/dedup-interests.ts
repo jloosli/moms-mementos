@@ -16,7 +16,7 @@ import * as fs from "fs";
 const dryRun = process.argv.includes("--dry-run");
 
 const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-let firebaseConfig: { projectId: string; credential?: ReturnType<typeof cert> } = {
+const firebaseConfig: { projectId: string; credential?: ReturnType<typeof cert> } = {
   projectId: "moms-mementos",
 };
 if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
@@ -32,7 +32,7 @@ async function main() {
   const snap = await db.collection("interests").get();
   console.log(`Total interest documents: ${snap.size}`);
 
-  const grouped = new Map<string, { id: string; createdAt: any }[]>();
+  const grouped = new Map<string, { id: string; createdAt?: { toMillis?: () => number } }[]>();
   for (const doc of snap.docs) {
     const data = doc.data();
     const key = `${data.userId}::${data.itemId}`;

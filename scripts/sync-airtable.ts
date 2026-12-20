@@ -31,7 +31,7 @@ if (!AIRTABLE_PAT) {
 
 // ─── Firebase Admin Init ──────────────────────────────────────
 const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-let firebaseConfig: { projectId: string; credential?: ReturnType<typeof cert> } = {
+const firebaseConfig: { projectId: string; credential?: ReturnType<typeof cert> } = {
   projectId: "moms-mementos",
 };
 if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
