@@ -127,7 +127,10 @@ function AdminDashboard() {
         {loading ? (
           <div className="text-center py-12 text-gray-500">Loading...</div>
         ) : (
-          <div className="bg-white rounded-lg border overflow-x-auto">
+          // relative: keeps the absolutely positioned sr-only header inside the
+          // scroller; otherwise it overflows the page and mobile browsers widen
+          // the layout viewport, pushing fixed dialogs off screen (#38).
+          <div className="relative bg-white rounded-lg border overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-gray-50 border-b">
                 <tr>

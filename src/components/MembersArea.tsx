@@ -247,7 +247,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
       ) : loading ? (
         <div className="text-gray-500 text-sm">Loading...</div>
       ) : (
-        <div className="bg-white rounded-lg border overflow-x-auto">
+        <div className="relative bg-white rounded-lg border overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-gray-50 border-b">
               <tr>
