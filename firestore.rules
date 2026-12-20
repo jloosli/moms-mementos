@@ -15,6 +15,12 @@ service cloud.firestore {
     function isEstateAdmin(estateId) {
       return isMember(estateId) && get(memberPath(estateId)).data.role == 'estateAdmin';
     }
+    // Estate settings as they would be after a write. welcomeNote is optional.
+    function validSettings(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        (!('welcomeNote' in data) || (data.welcomeNote is string && data.welcomeNote.size() <= 5000)) &&
+        data.interestsOpen is bool;
+    }
     function interestsOpen(estateId) {
       return get(/databases/$(database)/documents/estates/$(estateId)).data.interestsOpen == true;
     }
@@ -31,7 +37,8 @@ service cloud.firestore {
       // Never the slug; Estates are created and deleted by Operator scripts.
       allow update: if isEstateAdmin(estateId) &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['name', 'welcomeNote', 'interestsOpen', 'itemCounter']);
+          .hasOnly(['name', 'welcomeNote', 'interestsOpen', 'itemCounter']) &&
+        validSettings(request.resource.data);
 
       // Member records are never written from the client: joining, role
       // changes, removal and leaving go through Cloud Functions.

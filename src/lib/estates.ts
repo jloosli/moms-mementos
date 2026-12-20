@@ -32,3 +32,14 @@ export function chooseLanding(estates: MyEstate[], lastUsedSlug: string | null):
 export function resolveEstate(estates: MyEstate[], slug: string): MyEstate | null {
   return estates.find((e) => e.slug === slug) ?? null;
 }
+
+/**
+ * The person's Estates with the current one replaced by its live copy, so a
+ * rename shows in the header dropdown at once. Sorted by name.
+ */
+export function withLiveEstate(estates: MyEstate[], current: MyEstate | undefined): MyEstate[] {
+  if (!current) return estates;
+  return estates
+    .map((e) => (e.id === current.id ? current : e))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
