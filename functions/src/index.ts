@@ -1,5 +1,5 @@
 // Cloud Functions for Mom's Mementos. The Airtable sync was retired with
-// multi-tenant Estates (#24); Estate membership functions live here.
+// the move to Estates (#24); Estate membership functions live here.
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { acceptInvites as acceptInvitesFor } from "./acceptInvites";
 import { db } from "./db";

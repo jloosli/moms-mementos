@@ -50,7 +50,7 @@ export async function renameFamilyGroup(store: FamilyGroupStore, groupId: string
  * Puts a Member in a Family Group, or in none (null). A Member is in at most
  * one group: it's the familyGroupId field on their member record.
  */
-export async function assignFamilyGroup(store: FamilyGroupStore, uid: string, groupId: string | null): Promise<void> {
+export async function setMemberFamilyGroup(store: FamilyGroupStore, uid: string, groupId: string | null): Promise<void> {
   await updateDoc(doc(members(store), uid), { familyGroupId: groupId ?? deleteField() });
 }
 

@@ -4,7 +4,7 @@ import { assertFails, initializeTestEnvironment, type RulesTestEnvironment } fro
 import { doc, getDoc, setDoc, updateDoc, type Firestore } from 'firebase/firestore'
 import {
   FamilyGroupIsRecipientError,
-  assignFamilyGroup,
+  setMemberFamilyGroup,
   countItemsReceivedBy,
   createFamilyGroup,
   deleteFamilyGroup,
@@ -47,26 +47,26 @@ const store = (uid: string, estateId = 'portia') => ({ db: dbAs(uid), estateId }
 describe('assigning Family Groups', () => {
   it("an Estate Admin creates \"Jane's family\" and assigns three Members to it", async () => {
     const id = await createFamilyGroup(store('admin'), "Jane's family")
-    for (const uid of ['alice', 'bob', 'carol']) await assignFamilyGroup(store('admin'), uid, id)
+    for (const uid of ['alice', 'bob', 'carol']) await setMemberFamilyGroup(store('admin'), uid, id)
     for (const uid of ['alice', 'bob', 'carol']) expect(await readGroup(uid)).toBe(id)
   })
 
   it('an Estate Admin moves a Member to another group, or to none', async () => {
-    await assignFamilyGroup(store('admin'), 'alice', 'smith')
+    await setMemberFamilyGroup(store('admin'), 'alice', 'smith')
     const jones = await createFamilyGroup(store('admin'), 'Jones')
-    await assignFamilyGroup(store('admin'), 'alice', jones)
+    await setMemberFamilyGroup(store('admin'), 'alice', jones)
     expect(await readGroup('alice')).toBe(jones)
-    await assignFamilyGroup(store('admin'), 'alice', null)
+    await setMemberFamilyGroup(store('admin'), 'alice', null)
     expect(await readGroup('alice')).toBeNull()
   })
 
   it("Members can't assign groups, not even their own", async () => {
-    await assertFails(assignFamilyGroup(store('alice'), 'alice', 'smith'))
-    await assertFails(assignFamilyGroup(store('alice'), 'bob', 'smith'))
+    await assertFails(setMemberFamilyGroup(store('alice'), 'alice', 'smith'))
+    await assertFails(setMemberFamilyGroup(store('alice'), 'bob', 'smith'))
   })
 
   it("an Estate Admin of another Estate can't assign groups here", async () => {
-    await assertFails(assignFamilyGroup(store('olga'), 'alice', 'smith'))
+    await assertFails(setMemberFamilyGroup(store('olga'), 'alice', 'smith'))
   })
 
   it("the familyGroupId path can't change roles or other fields", async () => {
@@ -78,7 +78,7 @@ describe('assigning Family Groups', () => {
   })
 
   it("a Member can't be put in a group that doesn't exist", async () => {
-    await assertFails(assignFamilyGroup(store('admin'), 'alice', 'nope'))
+    await assertFails(setMemberFamilyGroup(store('admin'), 'alice', 'nope'))
     await assertFails(updateDoc(doc(dbAs('admin'), 'estates/portia/members/alice'), { familyGroupId: 42 }))
   })
 })
@@ -108,10 +108,10 @@ describe('naming Family Groups', () => {
 
 describe('deleting Family Groups', () => {
   it('deleting a group that has received no Items makes its Members ungrouped', async () => {
-    await assignFamilyGroup(store('admin'), 'alice', 'smith')
-    await assignFamilyGroup(store('admin'), 'bob', 'smith')
+    await setMemberFamilyGroup(store('admin'), 'alice', 'smith')
+    await setMemberFamilyGroup(store('admin'), 'bob', 'smith')
     const jones = await createFamilyGroup(store('admin'), 'Jones')
-    await assignFamilyGroup(store('admin'), 'carol', jones)
+    await setMemberFamilyGroup(store('admin'), 'carol', jones)
     await deleteFamilyGroup(store('admin'), 'smith')
     expect(await readGroup('alice')).toBeNull()
     expect(await readGroup('bob')).toBeNull()

@@ -1,5 +1,5 @@
 /**
- * One-off migration of Portia's single-tenant data into the "Portia Loosli"
+ * One-off migration of Portia's original (pre-Estate) data into the "Portia Loosli"
  * Estate (slug portia), under estates/{id}/. Safe to re-run: fixed IDs, upserts.
  * Writes only under estates/ (and Storage estates/), which the current app ignores.
  *

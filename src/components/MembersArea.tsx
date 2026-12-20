@@ -7,7 +7,7 @@ import { inviteEmailError, inviteMessage, mailtoHref, normalizeEmail } from "../
 import { changeMemberRole, removeMember } from "../lib/memberCalls";
 import { useMembersAndInvites } from "../lib/memberHooks";
 import { useFamilyGroups } from "../lib/estateHooks";
-import { assignFamilyGroup } from "../lib/familyGroups";
+import { setMemberFamilyGroup } from "../lib/familyGroups";
 import FamilyGroupsManager from "./FamilyGroupsManager";
 import {
   MEMBER_SORTS,
@@ -112,11 +112,11 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
     }
   }
 
-  async function onAssignGroup(row: Extract<MemberRow, { kind: "member" }>, groupId: string | null) {
+  async function onSetFamilyGroup(row: Extract<MemberRow, { kind: "member" }>, groupId: string | null) {
     setPendingUid(row.uid);
     setFormError(null);
     try {
-      await assignFamilyGroup({ db, estateId: estate.id }, row.uid, groupId);
+      await setMemberFamilyGroup({ db, estateId: estate.id }, row.uid, groupId);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not change the Family Group.");
     } finally {
@@ -301,7 +301,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
                         aria-label={`Family Group of ${row.label}`}
                         value={row.familyGroupId && groups[row.familyGroupId] !== undefined ? row.familyGroupId : ""}
                         disabled={pendingUid === row.uid}
-                        onChange={(e) => onAssignGroup(row, e.target.value || null)}
+                        onChange={(e) => onSetFamilyGroup(row, e.target.value || null)}
                         className="px-2 py-1 border border-gray-300 rounded text-sm bg-white disabled:opacity-50"
                       >
                         <option value="">None</option>
