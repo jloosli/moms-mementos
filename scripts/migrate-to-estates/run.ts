@@ -75,6 +75,7 @@ export async function migrate(opts: MigrateOptions): Promise<MigrateReport> {
   logDatabases(opts, log);
   const estateRef = (await findEstate(db)) ?? db.collection("estates").doc(ESTATE_DOC_ID);
   const estateId = estateRef.id;
+  await refuseExcludedMembers(estateRef, exclude);
 
   printPlan(plan, old, estateId, log);
 
@@ -107,7 +108,8 @@ export async function migrate(opts: MigrateOptions): Promise<MigrateReport> {
       name: ESTATE_NAME,
       slug: ESTATE_SLUG,
       interestsOpen: existingEstate.data()?.interestsOpen ?? true,
-      itemCounter: plan.itemCounter,
+      // Items added in the app since an earlier run took numbers above the legacy ones.
+      itemCounter: Math.max(Number(existingEstate.data()?.itemCounter) || 0, plan.itemCounter),
       createdAt: existingEstate.data()?.createdAt ?? now,
     },
   ]);
@@ -155,6 +157,22 @@ export async function migrate(opts: MigrateOptions): Promise<MigrateReport> {
   const counts = await verifyMigration({ source, target: db, estateId, exclude, plan });
   log(`Count check passed: ${counts}`);
   return { estateId, plan, photoFailures };
+}
+
+/**
+ * A re-run never removes anyone, so excluding someone an earlier run already
+ * made a Member would silently leave them in. Refuse instead.
+ */
+async function refuseExcludedMembers(estateRef: DocumentReference, exclude: string[]) {
+  if (exclude.length === 0) return;
+  const snaps = await Promise.all(exclude.map((uid) => estateRef.collection("members").doc(uid).get()));
+  const members = snaps.filter((s) => s.exists).map((s) => s.id);
+  if (members.length === 0) return;
+  throw new Error(
+    `Refusing to run: --exclude'd ${members.join(", ")} ${members.length === 1 ? "is" : "are"} already a Member of ${estateRef.path} from an earlier run.\n` +
+      `A re-run never removes anyone. First remove them in the app (Estate admin page, Members, Remove), which also deletes their Interests, ` +
+      `or delete ${members.map((uid) => `${estateRef.path}/members/${uid}`).join(", ")} and their Interests in the Firebase console. Then re-run.`,
+  );
 }
 
 async function migratePhotos(

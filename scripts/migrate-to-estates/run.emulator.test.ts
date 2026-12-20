@@ -179,6 +179,20 @@ describe("migrate", () => {
     expect((await source.collection("estates").get()).size).toBe(0);
   });
 
+  it("keeps a higher itemCounter on a re-run (Items added in the app since)", async () => {
+    const { estateId } = await run().promise;
+    await db.doc(`estates/${estateId}`).update({ itemCounter: 10 });
+    await run().promise;
+    expect((await db.doc(`estates/${estateId}`).get()).data()?.itemCounter).toBe(10);
+  });
+
+  it("refuses a re-run that excludes someone who is already a Member, saying how to remove them", async () => {
+    await run({ exclude: [] }).promise;
+    const { promise } = run({ exclude: ["stranger"] });
+    await expect(promise).rejects.toThrow(/stranger.*already a Member[\s\S]*remove/i);
+    expect((await db.doc("estates/portia/members/stranger").get()).exists).toBe(true);
+  });
+
   it("leaves identical data when run a second time", async () => {
     await run().promise;
     const first = await snapshotEstates();

@@ -21,7 +21,9 @@
  *
  * --exclude <uid>  (repeatable) leaves a stranger out of the Members; their
  *                  Interests are reported as orphans. The dry run lists every
- *                  user that will become a Member, with their role.
+ *                  user that will become a Member, with their role. A re-run
+ *                  refuses to exclude someone an earlier run already made a
+ *                  Member (remove them in the app first).
  * --delete-old     deletes the old top-level users, items and interests from the
  *                  SOURCE database, and the public Storage items/ objects.
  *                  Refuses unless the TARGET Estate exists and its counts match
