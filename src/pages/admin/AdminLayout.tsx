@@ -9,7 +9,8 @@ import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } f
 import { groupInterestsByItem } from "../../lib/adminInterests";
 import { adminAreaPath, adminAreaSummaries, landingArea } from "../../lib/adminAreas";
 import { useMembersAndInvites } from "../../lib/memberHooks";
-import type { AdminData } from "./adminContext";
+import { interestCountsByUid } from "../../lib/members";
+import type { AdminData, AdminPeople } from "./adminContext";
 
 /** /e/:slug/admin/* — Estate Admins only; others go back to the gallery. */
 export default function AdminLayout() {
@@ -29,12 +30,20 @@ function AdminShell() {
   const groups = useFamilyGroups(estate.id);
   const allInterests = useMemo(() => interests ?? [], [interests]);
   const interestsByItem = useMemo(() => groupInterestsByItem(allInterests), [allInterests]);
-  const people = useMembersAndInvites(estate.id);
-  const membersKnown = !people.loading && !people.error;
+  const { members, invites, loading: peopleLoading, error: peopleError } = useMembersAndInvites(estate.id);
+  const interestCounts = useMemo(() => interestCountsByUid(allInterests), [allInterests]);
+  const people: AdminPeople = {
+    members,
+    invites,
+    interestCounts,
+    loading: peopleLoading || interests === null,
+    error: peopleError,
+  };
+  const membersKnown = !peopleLoading && !peopleError;
   const summaries = adminAreaSummaries({
     items: itemsLoading ? null : items.length,
-    members: membersKnown ? people.members.length : null,
-    pendingInvites: people.invites.length,
+    members: membersKnown ? members.length : null,
+    pendingInvites: invites.length,
     interests: interests === null ? null : interests.length,
     interestsOpen: estate.interestsOpen,
   });
@@ -46,6 +55,7 @@ function AdminShell() {
     interests: allInterests,
     interestsByItem,
     groups,
+    people,
     loading: itemsLoading || interests === null,
   };
 

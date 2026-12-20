@@ -1,4 +1,4 @@
-import DistributionArea from "../../components/DistributionArea";
+import DistributionTable from "../../components/DistributionTable";
 import InterestsSwitch from "../../components/InterestsSwitch";
 import { useAdminData } from "./adminContext";
 
@@ -6,12 +6,12 @@ import { useAdminData } from "./adminContext";
  * /e/:slug/admin/distribution — the Interests open/closed switch, the
  * Interest stats, and Distribution (who wants what, Recipients, CSV export).
  */
-export default function DistributionAdminArea() {
-  const { estate, items, lists, interests, interestsByItem, groups, loading } = useAdminData();
+export default function DistributionArea() {
+  const { estate, items, lists, interests, interestsByItem, groups, people, loading } = useAdminData();
   const stats: [number, string][] = [
     [interests.length, "Total Interests"],
     [interestsByItem.size, "Items with Interest"],
-    [new Set(interests.map((i) => i.uid)).size, "Active Users"],
+    [new Set(interests.map((i) => i.uid)).size, "Active Members"],
   ];
   return (
     <>
@@ -27,10 +27,14 @@ export default function DistributionAdminArea() {
         ))}
       </div>
 
-      {loading ? (
+      {/* Family Group columns need the member records: until they load (or if
+          they fail) everyone would show under No Family Group. */}
+      {people.error ? (
+        <p className="text-sm text-red-600">Could not load the Members, so Distribution can't be shown: {people.error}</p>
+      ) : loading || people.loading ? (
         <div className="text-center py-12 text-gray-500">Loading...</div>
       ) : (
-        <DistributionArea estate={estate} items={items} lists={lists} interests={interests} groups={groups} />
+        <DistributionTable estate={estate} items={items} lists={lists} interests={interests} groups={groups} members={people.members} />
       )}
     </>
   );

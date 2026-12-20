@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import type { InterestRecord } from "../lib/adminInterests";
 import { NOT_GIVEN, UNDECIDED, isRecipient, type Distribution, type DistributionStatus } from "../lib/distribution";
 import {
   NO_FAMILY_GROUP,
@@ -8,24 +7,30 @@ import {
   chipRows,
   distributionChips,
   distributionStatusText,
+  interestedNames,
   type DistributionRow,
+  type StatusFilter,
 } from "../lib/distributionTable";
 import { byName, type NamesById } from "../lib/names";
 import Modal from "./Modal";
+import { pillChipClass } from "./pillChip";
 
-const names = (interests: InterestRecord[] | undefined) => (interests ?? []).map((i) => i.displayName || i.email);
+/** Distribution writes shared with the desktop table: the Item being saved, and the two kinds of write. */
+export interface DistributionWrites {
+  pendingId: string | null;
+  tick: (row: DistributionRow, groupId: string, ticked: boolean) => void;
+  record: (row: DistributionRow, next: Distribution) => void;
+}
 
 interface Props {
   rows: DistributionRow[];
   groups: NamesById;
-  status: DistributionStatus | "";
+  status: StatusFilter;
   /** Changing the Status filter (or the chip) clears the pinned Items. */
-  onStatusChange: (status: DistributionStatus | "") => void;
+  onStatusChange: (status: StatusFilter) => void;
   onChipChange: () => void;
   pinned: ReadonlySet<string>;
-  pendingId: string | null;
-  tick: (row: DistributionRow, groupId: string, ticked: boolean) => void;
-  record: (row: DistributionRow, next: Distribution) => void;
+  writes: DistributionWrites;
 }
 
 /**
@@ -34,7 +39,8 @@ interface Props {
  * every Family Group's Recipient checkbox and Not given / Undecided.
  * Writes go through the same tick/record as the desktop table.
  */
-export default function DistributionPhone({ rows, groups, status, onStatusChange, onChipChange, pinned, pendingId, tick, record }: Props) {
+export default function DistributionPhone({ rows, groups, status, onStatusChange, onChipChange, pinned, writes }: Props) {
+  const { pendingId, tick } = writes;
   const chips = useMemo(() => distributionChips(groups), [groups]);
   const [chipId, setChipId] = useState<string>(() => chips[0].id);
   // A deleted Family Group's chip falls back to the first one.
@@ -45,42 +51,44 @@ export default function DistributionPhone({ rows, groups, status, onStatusChange
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Family Group">
-        {chips.map((c) => (
-          <button
-            key={c.id}
-            aria-pressed={c.id === chip.id}
-            onClick={() => {
-              setChipId(c.id);
-              onChipChange();
-            }}
-            className={`px-3 py-1 rounded-full text-sm border cursor-pointer ${
-              c.id === chip.id ? "bg-purple-700 text-white border-purple-700" : "bg-white text-gray-700 border-gray-300"
-            }`}
-          >
-            {c.name}
-          </button>
-        ))}
+      {/* The Status filter wraps along with the chips (display: contents keeps
+          the group's chips in the same flex row), never scrolling sideways. */}
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <div role="group" aria-label="Family Group" className="contents">
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              aria-pressed={c.id === chip.id}
+              onClick={() => {
+                setChipId(c.id);
+                onChipChange();
+              }}
+              className={pillChipClass(c.id === chip.id)}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label="Status"
+          value={status}
+          onChange={(e) => onStatusChange(e.target.value as StatusFilter)}
+          className="max-w-full px-3 py-2 border border-gray-300 rounded-full text-sm bg-white"
+        >
+          <option value="">All statuses</option>
+          {(Object.keys(STATUS_LABEL) as DistributionStatus[]).map((s) => (
+            <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+          ))}
+        </select>
       </div>
-      <select
-        aria-label="Status"
-        value={status}
-        onChange={(e) => onStatusChange(e.target.value as DistributionStatus | "")}
-        className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white mb-3 w-full"
-      >
-        <option value="">All statuses</option>
-        {(Object.keys(STATUS_LABEL) as DistributionStatus[]).map((s) => (
-          <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-        ))}
-      </select>
 
       <ul className="bg-white rounded-lg border divide-y">
         {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-gray-500">No Items match.</li>}
         {shown.map((row) => {
           const { item } = row;
-          const given = chip.isFamilyGroup && isRecipient(item.distribution, chip.id);
+          const given = chip.kind === "familyGroup" && isRecipient(item.distribution, chip.id);
           const others = alsoWantedBy(row, chip.id, groups);
-          const who = chip.id === NO_FAMILY_GROUP || chip.isFamilyGroup ? names(row.interestedByGroup.get(chip.id)) : [];
+          const who = chip.kind === "noInterest" ? [] : interestedNames(row, chip.id);
           return (
             <li key={item.id} className="px-3 py-2.5 flex items-center gap-3">
               <button onClick={() => setOpenId(item.id)} className="flex-1 min-w-0 text-left cursor-pointer">
@@ -97,7 +105,7 @@ export default function DistributionPhone({ rows, groups, status, onStatusChange
                 )}
                 <div className="text-xs text-gray-700">{distributionStatusText(item.distribution, groups)}</div>
               </button>
-              {chip.isFamilyGroup && (
+              {chip.kind === "familyGroup" && (
                 <button
                   onClick={() => tick(row, chip.id, !given)}
                   disabled={pendingId === item.id}
@@ -115,7 +123,7 @@ export default function DistributionPhone({ rows, groups, status, onStatusChange
       </ul>
 
       {open && (
-        <ItemSheet row={open} groups={groups} busy={pendingId === open.item.id} tick={tick} record={record} onClose={() => setOpenId(null)} />
+        <ItemSheet row={open} groups={groups} writes={writes} onClose={() => setOpenId(null)} />
       )}
     </div>
   );
@@ -124,22 +132,19 @@ export default function DistributionPhone({ rows, groups, status, onStatusChange
 function ItemSheet({
   row,
   groups,
-  busy,
-  tick,
-  record,
+  writes: { pendingId, tick, record },
   onClose,
 }: {
   row: DistributionRow;
   groups: NamesById;
-  busy: boolean;
-  tick: Props["tick"];
-  record: Props["record"];
+  writes: DistributionWrites;
   onClose: () => void;
 }) {
   const { item } = row;
+  const busy = pendingId === item.id;
   const d = item.distribution;
   const headingId = `distribution-sheet-${item.id}`;
-  const noGroup = names(row.interestedByGroup.get(NO_FAMILY_GROUP));
+  const noGroup = interestedNames(row, NO_FAMILY_GROUP);
   return (
     <Modal labelledBy={headingId} onClose={onClose} align="bottom" panelClassName="bg-white w-full rounded-t-2xl p-4 max-h-[85vh] overflow-y-auto">
       <div className="flex justify-between gap-3 mb-2">
@@ -154,7 +159,7 @@ function ItemSheet({
       </p>
       {byName(groups).map((g) => {
         const ticked = isRecipient(d, g.id);
-        const who = names(row.interestedByGroup.get(g.id));
+        const who = interestedNames(row, g.id);
         return (
           <label key={g.id} className={`flex gap-3 items-start p-2 rounded-lg mb-1 cursor-pointer ${ticked ? "bg-emerald-50" : ""}`}>
             <input

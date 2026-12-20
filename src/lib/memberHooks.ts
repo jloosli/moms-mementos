@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
-import type { InterestRecord } from "./adminInterests";
-import { watchEstateInterests } from "./estateHooks";
 import { toRole } from "./estates";
 import { db } from "./firebase";
 import type { PendingInvite } from "./inviteData";
-import { interestCountsByUid, type MemberRecord } from "./members";
+import type { MemberRecord } from "./members";
 
-/** Live member records, pending Invites and Interest counts per Member of an Estate (Estate Admins only). */
+/**
+ * Live member records and pending Invites of an Estate (Estate Admins only).
+ * AdminLayout subscribes once and hands them to every admin area.
+ */
 export function useMembersAndInvites(estateId: string) {
   const [members, setMembers] = useState<MemberRecord[] | null>(null);
   const [invites, setInvites] = useState<PendingInvite[] | null>(null);
-  const [interests, setInterests] = useState<InterestRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,20 +44,16 @@ export function useMembersAndInvites(estateId: string) {
         ),
       onError,
     );
-    const stopInterests = watchEstateInterests(estateId, setInterests, onError);
     return () => {
       stopMembers();
       stopInvites();
-      stopInterests();
     };
   }, [estateId]);
 
-  const interestCounts = useMemo(() => interestCountsByUid(interests ?? []), [interests]);
   return {
     members: members ?? [],
     invites: invites ?? [],
-    interestCounts,
-    loading: members === null || invites === null || interests === null,
+    loading: members === null || invites === null,
     error,
   };
 }

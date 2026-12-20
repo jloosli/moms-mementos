@@ -11,8 +11,8 @@ import EstateLayout from "./pages/EstateLayout";
 import GalleryPage from "./pages/GalleryPage";
 import AdminLayout, { AdminLanding } from "./pages/admin/AdminLayout";
 import ItemsArea from "./pages/admin/ItemsArea";
-import MembersAdminArea from "./pages/admin/MembersAdminArea";
-import DistributionAdminArea from "./pages/admin/DistributionAdminArea";
+import MembersArea from "./pages/admin/MembersArea";
+import DistributionArea from "./pages/admin/DistributionArea";
 import SettingsArea from "./pages/admin/SettingsArea";
 import AddItemPage from "./pages/admin/AddItemPage";
 
@@ -84,8 +84,8 @@ export default function App() {
                 <Route index element={<AdminLanding />} />
                 <Route path="items" element={<ItemsArea />} />
                 <Route path="items/new" element={<AddItemPage />} />
-                <Route path="members" element={<MembersAdminArea />} />
-                <Route path="distribution" element={<DistributionAdminArea />} />
+                <Route path="members" element={<MembersArea />} />
+                <Route path="distribution" element={<DistributionArea />} />
                 <Route path="settings" element={<SettingsArea />} />
                 <Route path="*" element={<AdminLanding />} />
               </Route>

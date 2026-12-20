@@ -1,24 +1,13 @@
-import { useState } from "react";
-import { doc, updateDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
 import type { MyEstate } from "../lib/estates";
+import { useSaveEstateSettings } from "../lib/useSaveEstateSettings";
 
 /** The Estate's Interests open/closed switch, with a notice of what it means now. */
 export default function InterestsSwitch({ estate }: { estate: MyEstate }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { save, saving, message } = useSaveEstateSettings(estate.id);
 
-  async function toggle() {
-    setSaving(true);
-    setError(null);
-    try {
-      await updateDoc(doc(db, "estates", estate.id), { interestsOpen: !estate.interestsOpen });
-    } catch (err) {
-      console.error("Could not switch Interests", err);
-      setError("Interests couldn't be switched. Please try again.");
-    } finally {
-      setSaving(false);
-    }
+  function toggle() {
+    const open = !estate.interestsOpen;
+    save({ interestsOpen: open }, open ? "Interests are open." : "Interests are closed.");
   }
 
   return (
@@ -34,7 +23,10 @@ export default function InterestsSwitch({ estate }: { estate: MyEstate }) {
             ? "Members can still add or remove Interests. You can record Distribution anyway."
             : "Members can't add or remove Interests. You can still edit Items."}
         </div>
-        {error && <div className="text-xs text-red-700 mt-1">{error}</div>}
+        {/* Always mounted, so screen readers announce the outcome. */}
+        <div role="status" className={`text-xs mt-1 empty:hidden ${message?.kind === "error" ? "text-red-700" : "text-green-700"}`}>
+          {message?.text}
+        </div>
       </div>
       <button
         type="button"

@@ -13,6 +13,13 @@ interface ModalProps {
   children: ReactNode;
 }
 
+/** Per alignment: the dialog's padding and how the panel sits in it. */
+const ALIGN_CLASSES: Record<NonNullable<ModalProps["align"]>, { dialog: string; panel: string }> = {
+  top: { dialog: "p-4", panel: "items-start" },
+  center: { dialog: "p-4", panel: "items-start sm:items-center" },
+  bottom: { dialog: "p-0", panel: "items-end" },
+};
+
 /**
  * A modal dialog on the native <dialog>: showModal() traps focus, makes the
  * page behind it inert and focuses the first control; Escape calls onClose;
@@ -51,15 +58,9 @@ export default function Modal({ labelledBy, onClose, busy = false, align = "cent
         e.preventDefault();
         if (!busy) onClose();
       }}
-      className={`fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent backdrop:bg-black/40 ${
-        align === "bottom" ? "p-0" : "p-4"
-      }`}
+      className={`fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-transparent backdrop:bg-black/40 ${ALIGN_CLASSES[align].dialog}`}
     >
-      <div
-        className={`flex min-h-full justify-center ${
-          align === "bottom" ? "items-end" : align === "center" ? "items-start sm:items-center" : "items-start"
-        }`}
-      >
+      <div className={`flex min-h-full justify-center ${ALIGN_CLASSES[align].panel}`}>
         <div className={panelClassName}>{children}</div>
       </div>
     </dialog>

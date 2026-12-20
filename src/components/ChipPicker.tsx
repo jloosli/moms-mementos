@@ -2,6 +2,7 @@ import { useState } from "react";
 import { addListEntry, type ListName } from "../lib/itemAdmin";
 import { itemStore } from "../lib/itemStore";
 import { byName, type NamesById } from "../lib/names";
+import { PILL_CHIP, pillChipClass } from "./pillChip";
 
 interface ChipPickerProps {
   label: string;
@@ -35,7 +36,6 @@ export default function ChipPicker({ label, list, entries, value, onChange, esta
     }
   }
 
-  const chip = "shrink-0 px-3 py-2 rounded-full text-sm border cursor-pointer disabled:opacity-50";
   return (
     <fieldset disabled={disabled}>
       <legend className="text-sm font-medium text-gray-700 mb-1">{label}</legend>
@@ -46,7 +46,7 @@ export default function ChipPicker({ label, list, entries, value, onChange, esta
             type="button"
             aria-pressed={value === e.id}
             onClick={() => onChange(value === e.id ? null : e.id)}
-            className={`${chip} ${value === e.id ? "bg-purple-700 text-white border-purple-700" : "bg-white text-gray-800 border-gray-300"}`}
+            className={pillChipClass(value === e.id)}
           >
             {e.name}
           </button>
@@ -54,7 +54,7 @@ export default function ChipPicker({ label, list, entries, value, onChange, esta
         <button
           type="button"
           onClick={() => setAdding((a) => !a)}
-          className={`${chip} border-dashed border-purple-400 text-purple-700 bg-white`}
+          className={`${PILL_CHIP} border-dashed border-purple-400 text-purple-700 bg-white`}
         >
           + New
         </button>

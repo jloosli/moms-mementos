@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addItemPath, afterSave, emptySession, leaveAddItem, readSession, showsAddItemButton } from './addItemFlow'
+import { addItemLinkState, addItemPath, afterSave, emptySession, leaveAddItem, readSession, showsAddItemButton } from './addItemFlow'
 
 const vase = { id: 'i1', number: 41, title: 'Blue vase', categoryId: 'glass', locationId: 'den' }
 
@@ -37,13 +37,19 @@ describe('addItemPath', () => {
 })
 
 describe('leaveAddItem', () => {
-  it('goes back to where the flow was opened from when there is in-app history', () => {
-    expect(leaveAddItem('portia', 3)).toEqual({ back: true })
+  it('goes back to where the flow was opened from when an in-app link opened it', () => {
+    expect(leaveAddItem('portia', addItemLinkState)).toEqual({ back: true })
   })
 
-  it('falls back to Items when the flow was opened from the URL directly', () => {
-    expect(leaveAddItem('portia', 0)).toEqual({ back: false, to: '/e/portia/admin/items' })
+  it('still goes back after Items were saved, which keeps the session in the same history entry', () => {
+    const state = { ...addItemLinkState, addItem: afterSave(emptySession, vase) }
+    expect(leaveAddItem('portia', JSON.parse(JSON.stringify(state)))).toEqual({ back: true })
+  })
+
+  it('falls back to Items when the flow was opened from the URL directly, even in a tab with history', () => {
+    expect(leaveAddItem('portia', null)).toEqual({ back: false, to: '/e/portia/admin/items' })
     expect(leaveAddItem('portia', undefined)).toEqual({ back: false, to: '/e/portia/admin/items' })
+    expect(leaveAddItem('portia', { addItem: emptySession })).toEqual({ back: false, to: '/e/portia/admin/items' })
   })
 })
 

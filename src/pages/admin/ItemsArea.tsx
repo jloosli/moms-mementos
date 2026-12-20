@@ -4,7 +4,7 @@ import ItemForm from "../../components/ItemForm";
 import BatchAddForm from "../../components/BatchAddForm";
 import type { GalleryItem } from "../../lib/gallery";
 import { filterAdminItems } from "../../lib/adminItems";
-import { addItemPath } from "../../lib/addItemFlow";
+import { addItemLinkState, addItemPath } from "../../lib/addItemFlow";
 import { useAdminData } from "./adminContext";
 
 /** /e/:slug/admin/items — search, Category filter, Add Item, Batch add and the Item table. */
@@ -51,6 +51,7 @@ export default function ItemsArea() {
         </select>
         <Link
           to={addItemPath(estate.slug)}
+          state={addItemLinkState}
           className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors"
         >
           Add Item

@@ -46,11 +46,13 @@ export function distributionRows(
   return [...rows.values()].sort((a, b) => b.interestCount - a.interestCount || a.item.number - b.item.number);
 }
 
+/** A Distribution status to show, or "" for every status. */
+export type StatusFilter = DistributionStatus | "";
+
 export interface DistributionFilter {
   categoryId: string;
   locationId: string;
-  /** "" for every status. */
-  status: DistributionStatus | "";
+  status: StatusFilter;
   /** Items this group's Members wanted, plus what it has received; "" for all. */
   familyGroupId: string;
 }
@@ -102,20 +104,18 @@ export function familyGroupFilterOptions(
 /** The phone chip for Items nobody has an Interest in. */
 export const NO_INTEREST = "__noInterest__";
 
-/** A phone Distribution chip: a Family Group, No Family Group or No Interest. */
-export interface DistributionChip {
-  id: string;
-  name: string;
-  /** Only Family Group chips get Give buttons. */
-  isFamilyGroup: boolean;
-}
+/** A phone Distribution chip. Only Family Group chips get Give buttons. */
+export type DistributionChip =
+  | { kind: "familyGroup"; id: string; name: string }
+  | { kind: "noFamilyGroup"; id: typeof NO_FAMILY_GROUP; name: string }
+  | { kind: "noInterest"; id: typeof NO_INTEREST; name: string };
 
 /** The phone chips: one per Family Group by name, then No Family Group and No Interest. */
 export function distributionChips(groups: NamesById): DistributionChip[] {
   return [
-    ...byName(groups).map((g) => ({ ...g, isFamilyGroup: true })),
-    { id: NO_FAMILY_GROUP, name: "No Family Group", isFamilyGroup: false },
-    { id: NO_INTEREST, name: "No Interest", isFamilyGroup: false },
+    ...byName(groups).map((g) => ({ kind: "familyGroup" as const, ...g })),
+    { kind: "noFamilyGroup", id: NO_FAMILY_GROUP, name: "No Family Group" },
+    { kind: "noInterest", id: NO_INTEREST, name: "No Interest" },
   ];
 }
 
@@ -128,7 +128,7 @@ export function distributionChips(groups: NamesById): DistributionChip[] {
 export function chipRows(
   rows: DistributionRow[],
   chipId: string,
-  status: DistributionStatus | "",
+  status: StatusFilter,
   pinned: ReadonlySet<string> = new Set(),
 ): DistributionRow[] {
   return rows.filter(
@@ -136,6 +136,11 @@ export function chipRows(
       (chipId === NO_INTEREST ? row.interestCount === 0 : wantedBy(row, chipId)) &&
       (pinned.has(row.item.id) || !status || row.item.distribution.status === status),
   );
+}
+
+/** The interested Members under a Family Group (or NO_FAMILY_GROUP), by display name or else email. */
+export function interestedNames(row: DistributionRow, groupId: string): string[] {
+  return (row.interestedByGroup.get(groupId) ?? []).map((i) => i.displayName || i.email);
 }
 
 /** Other Family Groups (not chipId) whose Members want the Item, by name. */

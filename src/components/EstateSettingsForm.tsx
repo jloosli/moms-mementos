@@ -1,44 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { doc, updateDoc } from "firebase/firestore";
-import { db } from "../lib/firebase";
-import { useMyEstates } from "../contexts/MyEstatesContext";
 import { settingsPatch, type EstateSettings } from "../lib/estateSettings";
 import type { MyEstate } from "../lib/estates";
+import { useSaveEstateSettings } from "../lib/useSaveEstateSettings";
 
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500";
 
 /** Estate name and welcome note, in the Settings area. The Interests switch lives in Distribution. */
 export default function EstateSettingsForm({ estate }: { estate: MyEstate }) {
-  const { refresh } = useMyEstates();
   const current: EstateSettings = {
     name: estate.name,
     welcomeNote: estate.welcomeNote,
     interestsOpen: estate.interestsOpen,
   };
   const [form, setForm] = useState({ name: estate.name, welcomeNote: estate.welcomeNote });
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-
-  async function save(patch: Partial<EstateSettings>, done: string) {
-    if (Object.keys(patch).length === 0) {
-      setMessage({ kind: "ok", text: "Nothing to save." });
-      return;
-    }
-    setSaving(true);
-    setMessage(null);
-    try {
-      await updateDoc(doc(db, "estates", estate.id), patch);
-      setMessage({ kind: "ok", text: done });
-      // The picker and header dropdown list Estates by name.
-      if (patch.name !== undefined) await refresh();
-    } catch (err) {
-      console.error("Could not save the settings", err);
-      setMessage({ kind: "error", text: "The settings couldn't be saved. Please try again." });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { save, saving, message, setMessage } = useSaveEstateSettings(estate.id);
 
   function submit(e: FormEvent) {
     e.preventDefault();

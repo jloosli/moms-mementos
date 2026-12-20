@@ -4,10 +4,11 @@ import ChipPicker from "../../components/ChipPicker";
 import { createItem } from "../../lib/itemAdmin";
 import { itemStore } from "../../lib/itemStore";
 import { resizeToJpeg } from "../../lib/photoDrafts";
-import { afterSave, leaveAddItem, readSession, sessionState, type StickyPicks } from "../../lib/addItemFlow";
+import { afterSave, leaveAddItem, readSession, type StickyPicks } from "../../lib/addItemFlow";
 import { useAdminData } from "./adminContext";
 
-interface PhotoEntry {
+/** A photo picked for the Item being added, not yet uploaded. */
+interface NewPhoto {
   key: string;
   blob: Blob;
   preview: string;
@@ -15,10 +16,10 @@ interface PhotoEntry {
 
 interface Draft extends StickyPicks {
   title: string;
-  photos: PhotoEntry[];
+  photos: NewPhoto[];
 }
 
-const revoke = (photos: PhotoEntry[]) => photos.forEach((p) => URL.revokeObjectURL(p.preview));
+const revoke = (photos: NewPhoto[]) => photos.forEach((p) => URL.revokeObjectURL(p.preview));
 
 /**
  * /e/:slug/admin/items/new — the photo-first Add Item flow (spec #49 section 4),
@@ -38,12 +39,12 @@ export default function AddItemPage() {
   const library = useRef<HTMLInputElement>(null);
 
   // Free the previews of a draft that's left behind.
-  const draftPhotos = useRef<PhotoEntry[]>([]);
+  const draftPhotos = useRef<NewPhoto[]>([]);
   draftPhotos.current = draft?.photos ?? [];
   useEffect(() => () => revoke(draftPhotos.current), []);
 
   function leave() {
-    const where = leaveAddItem(estate.slug, (window.history.state as { idx?: unknown } | null)?.idx);
+    const where = leaveAddItem(estate.slug, location.state);
     if (where.back) navigate(-1);
     else navigate(where.to, { replace: true });
   }
@@ -99,8 +100,9 @@ export default function AddItemPage() {
       });
       revoke(draft.photos);
       const updated = afterSave(session, { ...created, title: draft.title.trim(), categoryId: draft.categoryId, locationId: draft.locationId });
-      // Keep the session in this history entry (no new entry, so Back still leaves).
-      navigate(location.pathname, { replace: true, state: { ...(location.state as object | null), ...sessionState(updated) } });
+      // Keep the session in this history entry (no new entry, so Back still
+      // leaves), alongside the in-app flag that leaving reads.
+      navigate(location.pathname, { replace: true, state: { ...(location.state as object | null), addItem: updated } });
       setDraft(null);
       setBusy(null);
       if (!next) leave();

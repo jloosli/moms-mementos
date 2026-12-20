@@ -11,6 +11,7 @@ import {
   chipRows,
   alsoWantedBy,
   distributionStatusText,
+  interestedNames,
 } from './distributionTable'
 
 const groups = { smith: 'Smith', jones: 'Jones' }
@@ -123,10 +124,10 @@ describe('distributionCsv', () => {
 describe('distributionChips (phones)', () => {
   it('one chip per Family Group by name, then No Family Group and No Interest', () => {
     expect(distributionChips(groups)).toEqual([
-      { id: 'jones', name: 'Jones', isFamilyGroup: true },
-      { id: 'smith', name: 'Smith', isFamilyGroup: true },
-      { id: NO_FAMILY_GROUP, name: 'No Family Group', isFamilyGroup: false },
-      { id: NO_INTEREST, name: 'No Interest', isFamilyGroup: false },
+      { kind: 'familyGroup', id: 'jones', name: 'Jones' },
+      { kind: 'familyGroup', id: 'smith', name: 'Smith' },
+      { kind: 'noFamilyGroup', id: NO_FAMILY_GROUP, name: 'No Family Group' },
+      { kind: 'noInterest', id: NO_INTEREST, name: 'No Interest' },
     ])
   })
 })
@@ -148,6 +149,14 @@ describe('chipRows (phones)', () => {
     expect(numbers(NO_FAMILY_GROUP, 'undecided', new Set(['d']))).toEqual([1, 4])
     // Pinning never pulls in an Item from another chip.
     expect(numbers('smith', 'undecided', new Set(['b']))).toEqual([1])
+  })
+})
+
+describe('interestedNames', () => {
+  it("names a Family Group's interested Members, falling back to their email", () => {
+    expect(interestedNames(rows[0], 'smith')).toEqual(['ANN', 'bo@example.com'])
+    expect(interestedNames(rows[0], NO_FAMILY_GROUP)).toEqual(['DEE'])
+    expect(interestedNames(rows[0], 'jones')).toEqual([])
   })
 })
 

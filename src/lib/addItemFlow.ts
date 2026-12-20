@@ -5,7 +5,7 @@
  * so a refresh stays in the flow without a draft concept.
  */
 
-import { adminAreaPath, parseAdminArea } from "./adminAreas";
+import { ADMIN_AREAS, adminAreaPath } from "./adminAreas";
 
 export function addItemPath(slug: string): string {
   return `${adminAreaPath(slug, "items")}/new`;
@@ -16,20 +16,24 @@ export function addItemPath(slug: string): string {
  * `pathname`: on each of the four admin areas, not inside the flow itself.
  */
 export function showsAddItemButton(slug: string, pathname: string): boolean {
-  const prefix = `/e/${slug}/admin/`;
-  if (!pathname.startsWith(prefix)) return false;
-  const rest = pathname.slice(prefix.length).replace(/\/$/, "");
-  return parseAdminArea(rest) !== null;
+  const path = pathname.replace(/\/$/, "");
+  return ADMIN_AREAS.some((a) => adminAreaPath(slug, a.key) === path);
 }
 
 /**
- * Where Save & done, Cancel and Back go: back to where the flow was opened
- * from, or Items when there is no earlier entry in this app's history (opened
- * from the URL directly). `historyIndex` is React Router's `window.history.state.idx`,
- * which survives a refresh and replace-navigations.
+ * The location state every in-app link into the flow passes, so leaving can
+ * go Back to where it was opened. The flow keeps it in its history entry.
  */
-export function leaveAddItem(slug: string, historyIndex: unknown): { back: true } | { back: false; to: string } {
-  if (typeof historyIndex === "number" && historyIndex > 0) return { back: true };
+export const addItemLinkState = { addItemOpenedInApp: true } as const;
+
+/**
+ * Where Save & done, Cancel and Back go: back to where the flow was opened
+ * from when an in-app link opened it (`state` is the location state, which
+ * survives a refresh), or Items when it was opened from the URL directly, so
+ * Back never leads to an unrelated page from earlier in the tab.
+ */
+export function leaveAddItem(slug: string, state: unknown): { back: true } | { back: false; to: string } {
+  if ((state as Partial<typeof addItemLinkState> | null)?.addItemOpenedInApp === true) return { back: true };
   return { back: false, to: adminAreaPath(slug, "items") };
 }
 
@@ -67,12 +71,7 @@ const isAdded = (v: unknown): v is AddedItem => {
   return !!a && typeof a.id === "string" && typeof a.number === "number" && typeof a.title === "string";
 };
 
-/** The history-entry state that keeps `session` (merge it into any other state). */
-export function sessionState(session: AddItemSession): { addItem: AddItemSession } {
-  return { addItem: session };
-}
-
-/** The session kept in a history entry's state; empty when there is none or it doesn't look right. */
+/** The session kept in a history entry's state (as `addItem`, merged into any other state); empty when there is none or it doesn't look right. */
 export function readSession(state: unknown): AddItemSession {
   const s = (state as { addItem?: Partial<AddItemSession> } | null)?.addItem;
   if (!s || !Array.isArray(s.added) || !s.added.every(isAdded)) return emptySession;

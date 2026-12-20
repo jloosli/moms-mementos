@@ -19,7 +19,7 @@ interface NavProps {
 export function AdminSidebar({ slug, summaries = {} }: NavProps) {
   return (
     <aside className="hidden md:block md:w-60 md:shrink-0">
-      <nav aria-label="Admin areas" className="sticky top-4 flex flex-col gap-2">
+      <nav aria-label="Estate Admin areas" className="sticky top-4 flex flex-col gap-2">
         {ADMIN_AREAS.map((area) => (
           <NavLink
             key={area.key}
@@ -51,7 +51,7 @@ export function AdminSidebar({ slug, summaries = {} }: NavProps) {
 export function AdminTabBar({ slug }: NavProps) {
   return (
     <nav
-      aria-label="Admin areas"
+      aria-label="Estate Admin areas"
       className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-white border-t grid grid-cols-4 pb-[env(safe-area-inset-bottom)]"
     >
       {ADMIN_AREAS.map((area) => (
