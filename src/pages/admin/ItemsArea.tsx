@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import ItemForm from "../../components/ItemForm";
 import BatchAddForm from "../../components/BatchAddForm";
 import { matchesSearch, type GalleryItem } from "../../lib/gallery";
+import { addItemPath } from "../../lib/addItemFlow";
 import { useAdminData } from "./adminContext";
 
 /** /e/:slug/admin/items — search, Category filter, Add Item, Batch add and the Item table. */
@@ -9,8 +11,7 @@ export default function ItemsArea() {
   const { estate, items, lists, interestsByItem, loading } = useAdminData();
   const [filterCategory, setFilterCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  // null: closed; "new": Add Item; otherwise the Item being edited.
-  const [editing, setEditing] = useState<GalleryItem | "new" | null>(null);
+  const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [batchAdding, setBatchAdding] = useState(false);
 
   const categoryOptions = Object.entries(lists.categories).sort((a, b) => a[1].localeCompare(b[1]));
@@ -52,12 +53,12 @@ export default function ItemsArea() {
             </option>
           ))}
         </select>
-        <button
-          onClick={() => setEditing("new")}
-          className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
+        <Link
+          to={addItemPath(estate.slug)}
+          className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors"
         >
           Add Item
-        </button>
+        </Link>
         <button
           onClick={() => setBatchAdding(true)}
           className="px-4 py-2 bg-purple-700 text-white rounded-lg text-sm hover:bg-purple-800 transition-colors cursor-pointer"
@@ -143,7 +144,7 @@ export default function ItemsArea() {
         <ItemForm
           estateId={estate.id}
           lists={lists}
-          item={editing === "new" ? undefined : editing}
+          item={editing}
           onClose={() => setEditing(null)}
         />
       )}

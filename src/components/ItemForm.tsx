@@ -3,7 +3,6 @@ import type { EstateLists, GalleryItem } from "../lib/gallery";
 import {
   addListEntry,
   countItemInterests,
-  createItem,
   deleteItem,
   updateItem,
   ItemDeletedError,
@@ -25,8 +24,8 @@ interface PhotoEntry {
 interface ItemFormProps {
   estateId: string;
   lists: EstateLists;
-  /** The Item to edit; omit to add a new one. */
-  item?: GalleryItem;
+  /** The Item to edit. New Items are added in the Add Item flow (/admin/items/new). */
+  item: GalleryItem;
   onClose: () => void;
 }
 
@@ -34,15 +33,15 @@ const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500";
 const ADD_NEW = "__add_new__";
 
-/** Add or edit an Item (Estate Admins only). Saved Items show to Members at once. */
+/** Edit an Item (Estate Admins only). Saved changes show to Members at once. */
 export default function ItemForm({ estateId, lists, item, onClose }: ItemFormProps) {
   const store = itemStore(estateId);
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [description, setDescription] = useState(item?.description ?? "");
-  const [categoryId, setCategoryId] = useState(item?.categoryId ?? "");
-  const [locationId, setLocationId] = useState(item?.locationId ?? "");
+  const [title, setTitle] = useState(item.title);
+  const [description, setDescription] = useState(item.description);
+  const [categoryId, setCategoryId] = useState(item.categoryId ?? "");
+  const [locationId, setLocationId] = useState(item.locationId ?? "");
   const [photos, setPhotos] = useState<PhotoEntry[]>(
-    () => item?.photos.map((p) => ({ key: p.path, draft: { photo: p }, preview: p.url })) ?? []
+    () => item.photos.map((p) => ({ key: p.path, draft: { photo: p }, preview: p.url }))
   );
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +96,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
       photos: photos.map((p) => p.draft),
     };
     try {
-      if (item) await updateItem(store, item.id, draft, item.photos);
-      else await createItem(store, draft);
+      await updateItem(store, item.id, draft, item.photos);
       close();
     } catch (err) {
       console.error(err);
@@ -112,7 +110,6 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
   }
 
   async function remove() {
-    if (!item) return;
     setBusy("Checking Interests...");
     setError(null);
     try {
@@ -138,7 +135,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
   return (
     <Modal labelledBy="item-form-title" onClose={close} busy={!!busy} panelClassName="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
         <h2 id="item-form-title" className="text-xl font-bold text-gray-900 mb-4">
-          {item ? `Edit Item #${item.number}` : "Add Item"}
+          Edit Item #{item.number}
         </h2>
 
         <div className="space-y-4">
@@ -191,17 +188,15 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
         <p role="alert" className="mt-4 text-sm text-red-700 empty:sr-only">{error}</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          {item && (
-            <button type="button" onClick={remove} disabled={!!busy} className="px-4 py-2 rounded-lg text-sm border border-red-300 text-red-700 hover:bg-red-50 cursor-pointer disabled:opacity-50">
-              Delete Item
-            </button>
-          )}
+          <button type="button" onClick={remove} disabled={!!busy} className="px-4 py-2 rounded-lg text-sm border border-red-300 text-red-700 hover:bg-red-50 cursor-pointer disabled:opacity-50">
+            Delete Item
+          </button>
           <span className="flex-1 text-sm text-gray-500">{busy}</span>
           <button type="button" onClick={close} disabled={!!busy} className="px-4 py-2 rounded-lg text-sm border border-gray-300 hover:bg-gray-50 cursor-pointer disabled:opacity-50">
             Cancel
           </button>
           <button type="button" onClick={save} disabled={!!busy} className="px-4 py-2 rounded-lg text-sm bg-purple-700 text-white hover:bg-purple-800 cursor-pointer disabled:opacity-50">
-            {item ? "Save" : "Add Item"}
+            Save
           </button>
         </div>
     </Modal>

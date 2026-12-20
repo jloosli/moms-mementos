@@ -14,6 +14,7 @@ import ItemsArea from "./pages/admin/ItemsArea";
 import MembersAdminArea from "./pages/admin/MembersAdminArea";
 import DistributionAdminArea from "./pages/admin/DistributionAdminArea";
 import SettingsArea from "./pages/admin/SettingsArea";
+import AddItemPage from "./pages/admin/AddItemPage";
 
 /** Signed-out visitors go to sign-in, remembering the deep link. */
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -82,6 +83,7 @@ export default function App() {
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<AdminLanding />} />
                 <Route path="items" element={<ItemsArea />} />
+                <Route path="items/new" element={<AddItemPage />} />
                 <Route path="members" element={<MembersAdminArea />} />
                 <Route path="distribution" element={<DistributionAdminArea />} />
                 <Route path="settings" element={<SettingsArea />} />
