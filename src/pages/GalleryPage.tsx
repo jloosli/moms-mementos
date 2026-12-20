@@ -10,6 +10,7 @@ import Header from "../components/Header";
 import ItemCard from "../components/ItemCard";
 import ItemForm from "../components/ItemForm";
 import { byName } from "../lib/names";
+import { interestId } from "../lib/interests";
 
 const selectClass =
   "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-500";
@@ -42,7 +43,7 @@ export default function GalleryPage() {
   );
 
   async function toggleInterest(itemId: string) {
-    const ref = doc(db, "estates", estate.id, "interests", `${user!.uid}_${itemId}`);
+    const ref = doc(db, "estates", estate.id, "interests", interestId(user!.uid, itemId));
     setToggleError(null);
     try {
       if (interestedItemIds.has(itemId)) {

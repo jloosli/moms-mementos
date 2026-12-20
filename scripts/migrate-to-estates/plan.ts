@@ -2,6 +2,7 @@
  * Pure planning for migrate-to-estates: turns the old top-level data into
  * what the "portia" Estate should contain. No I/O here.
  */
+import { interestId } from "../../src/lib/interests";
 
 export interface OldUser {
   uid: string;
@@ -144,7 +145,7 @@ export function planMigration(old: OldData, opts: PlanOptions = {}): Plan {
       orphans.push({ oldId, uid, itemId, reason });
       continue;
     }
-    const id = `${uid}_${itemId}`;
+    const id = interestId(uid, itemId);
     kept.set(id, [...(kept.get(id) ?? []), interest]);
   }
 
