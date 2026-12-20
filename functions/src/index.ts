@@ -164,7 +164,7 @@ export const syncAirtable = onCall(
           batch = db.batch();
           batchCount = 0;
         }
-      } catch (_err) {
+      } catch {
         errors++;
       }
     }
