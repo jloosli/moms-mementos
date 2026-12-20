@@ -31,5 +31,5 @@ jobs:
       - name: Security rules tests
         run: npm run test:rules
 
-      - name: Script tests (migrate-to-estates)
+      - name: Script and Cloud Function tests (emulators)
         run: npm run test:scripts
