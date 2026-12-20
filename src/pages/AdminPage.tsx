@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import Header from "../components/Header";
+import MembersArea from "../components/MembersArea";
 import { useCurrentEstate } from "./EstateLayout";
 import { useEstateItems, useEstateLists } from "../lib/estateHooks";
 import { matchesSearch } from "../lib/gallery";
@@ -82,6 +83,8 @@ function AdminDashboard() {
     <div className="min-h-screen bg-gray-50">
       <Header estate={estate} />
       <main className="max-w-7xl mx-auto px-4 py-6">
+        <MembersArea estate={estate} />
+
         <h2 className="text-2xl font-bold text-gray-900 mb-4">
           {estate.name} — Interest Overview
         </h2>
