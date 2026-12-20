@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { assertFails, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, getDoc, onSnapshot, setDoc, updateDoc, type Firestore } from 'firebase/firestore'
-import { setDistribution } from '../../src/lib/distributionData'
+import { setDistribution, setRecipient } from '../../src/lib/distributionData'
 import { distributionLabel, readDistribution, toggleRecipient, NOT_GIVEN, UNDECIDED } from '../../src/lib/distribution'
 import { watchMyMembership } from '../../src/lib/memberData'
 
@@ -29,6 +29,7 @@ beforeEach(async () => {
     const db = ctx.firestore()
     await setDoc(doc(db, 'estates/portia'), { name: 'Portia', slug: 'portia', interestsOpen: true, itemCounter: 1, createdAt: new Date() })
     await setDoc(doc(db, 'estates/portia/members/admin'), { uid: 'admin', role: 'estateAdmin', email: 'admin@example.com', displayName: 'Admin' })
+    await setDoc(doc(db, 'estates/portia/members/admin2'), { uid: 'admin2', role: 'estateAdmin', email: 'admin2@example.com', displayName: 'Admin 2' })
     await setDoc(doc(db, 'estates/portia/members/alice'), { uid: 'alice', role: 'member', email: 'alice@example.com', displayName: 'Alice', familyGroupId: 'smith' })
     for (const [id, name] of Object.entries(groups)) await setDoc(doc(db, `estates/portia/familyGroups/${id}`), { name })
     await setDoc(doc(db, 'estates/portia/items/teapot'), {
@@ -50,6 +51,25 @@ describe('recording Distribution', () => {
     await setDistribution(store('admin'), 'teapot', shared)
     await expect.poll(() => labels.at(-1)).toBe('Shared')
     stop()
+  })
+
+  it('two Estate Admins ticking different Recipients at once both count', async () => {
+    await Promise.all([
+      setRecipient(store('admin'), 'teapot', 'smith', true),
+      setRecipient(store('admin2'), 'teapot', 'jones', true),
+    ])
+    const d = readDistribution((await getDoc(teapot('admin'))).data()!)
+    expect(d.status).toBe('given')
+    expect([...d.recipientFamilyGroupIds].sort()).toEqual(['jones', 'smith'])
+  })
+
+  it('unticking the last Recipient makes the Item Undecided, from the current Item not a stale copy', async () => {
+    await setRecipient(store('admin'), 'teapot', 'smith', true)
+    await setRecipient(store('admin'), 'teapot', 'jones', true)
+    await setRecipient(store('admin2'), 'teapot', 'smith', false)
+    expect(readDistribution((await getDoc(teapot('admin'))).data()!)).toEqual({ status: 'given', recipientFamilyGroupIds: ['jones'] })
+    await setRecipient(store('admin'), 'teapot', 'jones', false)
+    expect(readDistribution((await getDoc(teapot('admin'))).data()!)).toEqual(UNDECIDED)
   })
 
   it('a group can be a Recipient with no Interests from its Members', async () => {
