@@ -15,12 +15,12 @@ export default function EstatePickerPage() {
       <Header />
       <main className="max-w-xl mx-auto px-4 py-8">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Your Estates</h2>
-        <ul className="bg-white border rounded-lg divide-y">
+        <ul className="bg-white border rounded-lg divide-y overflow-hidden">
           {estates.map((e) => (
             <li key={e.id}>
               <Link
                 to={`/e/${e.slug}/`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
+                className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 focus-visible:-outline-offset-2"
               >
                 <span className="font-medium text-gray-900">{e.name}</span>
                 {e.role === "estateAdmin" && (
