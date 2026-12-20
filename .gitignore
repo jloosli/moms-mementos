@@ -25,3 +25,6 @@ dist-ssr
 *.sw?
 .firebase
 .claude/worktrees
+
+# Local backups written by scripts/delete-estate.ts
+backups/
