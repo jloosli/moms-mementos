@@ -46,15 +46,22 @@ export default function DistributionArea({
   const memberGroups = useMemo(() => new Map(members.map((m) => [m.uid, m.familyGroupId ?? null])), [members]);
   const rows = useMemo(() => distributionRows(items, interests, memberGroups, groups), [items, interests, memberGroups, groups]);
   const [filter, setFilter] = useState<DistributionFilter>(DEFAULT_DISTRIBUTION_FILTER);
-  const shown = useMemo(() => filterDistributionRows(rows, filter), [rows, filter]);
+  // Items edited since the filters last changed stay visible, so several
+  // Recipients can be ticked in a row under the "Undecided" filter.
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
+  const shown = useMemo(() => filterDistributionRows(rows, filter, pinned), [rows, filter, pinned]);
   const columns = useMemo(() => familyGroupOptions(groups), [groups]);
   const groupFilter = useMemo(() => familyGroupFilterOptions(rows, groups), [rows, groups]);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const update = (patch: Partial<DistributionFilter>) => setFilter((f) => ({ ...f, ...patch }));
+  const update = (patch: Partial<DistributionFilter>) => {
+    setFilter((f) => ({ ...f, ...patch }));
+    setPinned(new Set());
+  };
 
   async function record(row: DistributionRow, next: Distribution) {
     setPendingId(row.item.id);
+    setPinned((p) => new Set(p).add(row.item.id));
     setError(null);
     try {
       await setDistribution({ db, estateId: estate.id }, row.item.id, next);

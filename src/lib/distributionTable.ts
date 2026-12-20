@@ -66,9 +66,19 @@ const wantedBy = (row: DistributionRow, groupId: string) => (row.interestedByGro
 const receivedBy = (row: DistributionRow, groupId: string) =>
   row.item.distribution.status === "given" && row.item.distribution.recipientFamilyGroupIds.includes(groupId);
 
-export function filterDistributionRows(rows: DistributionRow[], filter: DistributionFilter): DistributionRow[] {
+/**
+ * The rows matching the filter. Rows whose Item ID is in pinned stay visible
+ * whatever their status, so an Item the Estate Admin has just edited (e.g.
+ * ticked a first Recipient) doesn't vanish before they finish with it.
+ */
+export function filterDistributionRows(
+  rows: DistributionRow[],
+  filter: DistributionFilter,
+  pinned: ReadonlySet<string> = new Set(),
+): DistributionRow[] {
   return rows.filter(
     ({ item }, i) =>
+      pinned.has(item.id) ||
       (!filter.categoryId || item.categoryId === filter.categoryId) &&
       (!filter.locationId || item.locationId === filter.locationId) &&
       (!filter.status || item.distribution.status === filter.status) &&
