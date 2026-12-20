@@ -46,6 +46,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
 
   function close() {
     for (const p of photos) if ("blob" in p.draft) URL.revokeObjectURL(p.preview);
@@ -70,6 +71,7 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
     } finally {
       setBusy(null);
       if (fileInput.current) fileInput.current.value = "";
+      if (cameraInput.current) cameraInput.current.value = "";
     }
   }
 
@@ -155,14 +157,26 @@ export default function ItemForm({ estateId, lists, item, onClose }: ItemFormPro
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-medium text-gray-700">Photos (the first is the card image)</span>
-              <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                disabled={!!busy}
-                className="text-sm text-purple-700 hover:underline cursor-pointer disabled:opacity-50"
-              >
-                + Add photos
-              </button>
+              <span className="flex items-center gap-4">
+                {/* Phones only: capture opens the camera directly (desktops would just show the file picker). */}
+                <button
+                  type="button"
+                  onClick={() => cameraInput.current?.click()}
+                  disabled={!!busy}
+                  className="md:hidden text-sm text-purple-700 hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  📷 Take photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={!!busy}
+                  className="text-sm text-purple-700 hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  + Add photos
+                </button>
+              </span>
+              <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => addPhotos(e.target.files)} />
               <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => addPhotos(e.target.files)} />
             </div>
             {photos.length === 0 ? (
