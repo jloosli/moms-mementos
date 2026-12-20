@@ -45,10 +45,19 @@ service cloud.firestore {
         request.resource.data.get('itemCounter', 0) >= resource.data.get('itemCounter', 0) &&
         validSettings(request.resource.data);
 
-      // Member records are never written from the client: joining, role
-      // changes, removal and leaving go through Cloud Functions.
+      // Member records are written by Cloud Functions (joining, role changes,
+      // removal and leaving), except a Member's Family Group: Estate Admins
+      // set or clear familyGroupId, and nothing else, through the client.
       match /members/{uid} {
         allow read: if (signedIn() && request.auth.uid == uid) || isEstateAdmin(estateId);
+        allow update: if isEstateAdmin(estateId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyGroupId']) &&
+          validFamilyGroupId(estateId, request.resource.data.get('familyGroupId', null));
+      }
+      // No group, or one that exists once the write is done.
+      function validFamilyGroupId(estateId, groupId) {
+        return groupId == null || (groupId is string &&
+          existsAfter(/databases/$(database)/documents/estates/$(estateId)/familyGroups/$(groupId)));
       }
 
       // A new Item takes a number the same write claims by bumping the
@@ -76,9 +85,16 @@ service cloud.firestore {
         allow read: if isMember(estateId);
         allow write: if isEstateAdmin(estateId);
       }
+      // Family Groups hold only a name; Members are put in one through
+      // familyGroupId on their member record.
       match /familyGroups/{groupId} {
         allow read: if isMember(estateId);
-        allow write: if isEstateAdmin(estateId);
+        allow create, update: if isEstateAdmin(estateId) &&
+          request.resource.data.keys().hasOnly(['name']) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.trim().size() > 0 &&
+          request.resource.data.name.size() <= 200;
+        allow delete: if isEstateAdmin(estateId);
       }
       // Invites are keyed by the lower-cased address. Estate Admins create,
       // read and revoke them; the acceptInvites Cloud Function turns them into

@@ -24,6 +24,7 @@ export function useMembersAndInvites(estateId: string) {
               displayName: String(data.displayName ?? ""),
               email: String(data.email ?? ""),
               role: data.role === "estateAdmin" ? "estateAdmin" : "member",
+              familyGroupId: typeof data.familyGroupId === "string" ? data.familyGroupId : null,
             };
           }),
         ),

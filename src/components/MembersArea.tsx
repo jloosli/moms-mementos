@@ -6,6 +6,9 @@ import { createInvite, revokeInvite } from "../lib/inviteData";
 import { inviteEmailError, inviteMessage, mailtoHref, normalizeEmail } from "../lib/invites";
 import { changeMemberRole, removeMember } from "../lib/memberCalls";
 import { useMembersAndInvites } from "../lib/memberHooks";
+import { useFamilyGroups } from "../lib/estateHooks";
+import { assignFamilyGroup } from "../lib/familyGroups";
+import FamilyGroupsManager from "./FamilyGroupsManager";
 import {
   MEMBER_SORTS,
   inviteConflict,
@@ -15,6 +18,7 @@ import {
   visibleRows,
   type MemberRow,
   type MemberSort,
+  familyGroupOptions,
 } from "../lib/members";
 
 const ROLE_LABEL: Record<Role, string> = { member: "Member", estateAdmin: "Estate Admin" };
@@ -31,6 +35,8 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<MemberSort>("name");
   const shown = useMemo(() => visibleRows(rows, { search, sort }), [rows, search, sort]);
+  const groups = useFamilyGroups(estate.id);
+  const groupOptions = useMemo(() => familyGroupOptions(groups), [groups]);
   const [pendingUid, setPendingUid] = useState<string | null>(null);
   const [emailsCopied, setEmailsCopied] = useState(false);
 
@@ -101,6 +107,18 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
       await changeMemberRole(estate.id, row.uid, role);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not change the role.");
+    } finally {
+      setPendingUid(null);
+    }
+  }
+
+  async function onAssignGroup(row: Extract<MemberRow, { kind: "member" }>, groupId: string | null) {
+    setPendingUid(row.uid);
+    setFormError(null);
+    try {
+      await assignFamilyGroup({ db, estateId: estate.id }, row.uid, groupId);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not change the Family Group.");
     } finally {
       setPendingUid(null);
     }
@@ -236,6 +254,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
                 <th className="px-4 py-3 font-medium text-gray-700">Name</th>
                 <th className="px-4 py-3 font-medium text-gray-700">Email</th>
                 <th className="px-4 py-3 font-medium text-gray-700">Role</th>
+                <th className="px-4 py-3 font-medium text-gray-700">Family Group</th>
                 <th className="px-4 py-3 font-medium text-gray-700 text-center">Interests</th>
                 <th className="px-4 py-3 font-medium text-gray-700"></th>
               </tr>
@@ -243,7 +262,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
             <tbody className="divide-y">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={6} className="px-4 py-6 text-center text-gray-500">
                     {search ? "No Members match." : "No Members yet."}
                   </td>
                 </tr>
@@ -276,6 +295,24 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
                       ROLE_LABEL[row.role]
                     )}
                   </td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {row.kind === "member" && (
+                      <select
+                        aria-label={`Family Group of ${row.label}`}
+                        value={row.familyGroupId && groups[row.familyGroupId] !== undefined ? row.familyGroupId : ""}
+                        disabled={pendingUid === row.uid}
+                        onChange={(e) => onAssignGroup(row, e.target.value || null)}
+                        className="px-2 py-1 border border-gray-300 rounded text-sm bg-white disabled:opacity-50"
+                      >
+                        <option value="">None</option>
+                        {groupOptions.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-center text-gray-600">
                     {row.kind === "member" ? row.interestCount : ""}
                   </td>
@@ -304,6 +341,7 @@ export default function MembersArea({ estate }: { estate: MyEstate }) {
           </table>
         </div>
       )}
+      <FamilyGroupsManager estateId={estate.id} groups={groups} rows={rows} />
     </section>
   );
 }
