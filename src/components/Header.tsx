@@ -35,7 +35,7 @@ export default function Header({ estate }: { estate?: MyEstate }) {
 
   return (
     <header className="bg-purple-700 text-white shadow-md">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex items-center gap-3 min-w-0">
           <Link to="/" className="text-xl font-bold hover:text-purple-200 transition-colors whitespace-nowrap">
             Mom's Mementos
@@ -63,7 +63,7 @@ export default function Header({ estate }: { estate?: MyEstate }) {
               </Link>
             ))}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 ml-auto">
           {estate?.role === "estateAdmin" && (
             <Link
               to={`/e/${estate.slug}/admin`}
@@ -86,7 +86,7 @@ export default function Header({ estate }: { estate?: MyEstate }) {
           </span>
           <button
             onClick={logout}
-            className="text-sm bg-purple-800 hover:bg-purple-900 px-3 py-1.5 rounded transition-colors cursor-pointer"
+            className="text-sm bg-purple-800 hover:bg-purple-900 px-3 py-1.5 rounded transition-colors cursor-pointer whitespace-nowrap"
           >
             Sign Out
           </button>
