@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:scripts": "firebase emulators:exec --only firestore,storage --project demo-moms-mementos 'vitest run --config vitest.emulator.config.ts'"
   },
   "dependencies": {
     "firebase": "^12.11.0",
@@ -31,6 +33,7 @@
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.57.0",
-    "vite": "^8.0.1"
+    "vite": "^8.0.1",
+    "vitest": "^5.1.2"
   }
 }
