@@ -8,6 +8,7 @@ export interface GalleryItem {
   id: string;
   number: number;
   title: string;
+  description: string;
   photos: Photo[];
   categoryId: string | null;
   locationId: string | null;

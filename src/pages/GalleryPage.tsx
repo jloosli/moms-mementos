@@ -4,9 +4,10 @@ import { db } from "../lib/firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { useCurrentEstate } from "./EstateLayout";
 import { useEstateItems, useEstateLists, useMyInterestItemIds } from "../lib/estateHooks";
-import { filterAndSortItems, type GallerySort, type GalleryView } from "../lib/gallery";
+import { filterAndSortItems, type GalleryItem, type GallerySort, type GalleryView } from "../lib/gallery";
 import Header from "../components/Header";
 import ItemCard from "../components/ItemCard";
+import ItemForm from "../components/ItemForm";
 
 const selectClass =
   "px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-500";
@@ -26,6 +27,8 @@ export default function GalleryPage() {
     onlyMine: false,
   });
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<GalleryItem | null>(null);
+  const isEstateAdmin = estate.role === "estateAdmin";
   const update = (patch: Partial<GalleryView>) => setView((v) => ({ ...v, ...patch }));
 
   const shown = useMemo(
@@ -139,6 +142,7 @@ export default function GalleryPage() {
                   isInterested={interestedItemIds.has(item.id)}
                   interestsOpen={estate.interestsOpen}
                   onToggleInterest={toggleInterest}
+                  onEdit={isEstateAdmin ? setEditing : undefined}
                 />
               ))}
             </div>
@@ -150,6 +154,9 @@ export default function GalleryPage() {
           </>
         )}
       </main>
+      {editing && (
+        <ItemForm estateId={estate.id} lists={lists} item={editing} onClose={() => setEditing(null)} />
+      )}
     </div>
   );
 }

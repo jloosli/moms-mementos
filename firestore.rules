@@ -15,6 +15,9 @@ service cloud.firestore {
     function isEstateAdmin(estateId) {
       return isMember(estateId) && get(memberPath(estateId)).data.role == 'estateAdmin';
     }
+    function estatePath(estateId) {
+      return /databases/$(database)/documents/estates/$(estateId);
+    }
     // Estate settings as they would be after a write. welcomeNote is optional.
     function validSettings(data) {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
@@ -35,9 +38,11 @@ service cloud.firestore {
       allow read: if isMember(estateId);
       // Settings (and the Item counter, bumped when Items are created).
       // Never the slug; Estates are created and deleted by Operator scripts.
+      // The counter only goes up, so Item numbers are never reused.
       allow update: if isEstateAdmin(estateId) &&
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['name', 'welcomeNote', 'interestsOpen', 'itemCounter']) &&
+        request.resource.data.get('itemCounter', 0) >= resource.data.get('itemCounter', 0) &&
         validSettings(request.resource.data);
 
       // Member records are never written from the client: joining, role
@@ -46,9 +51,22 @@ service cloud.firestore {
         allow read: if (signedIn() && request.auth.uid == uid) || isEstateAdmin(estateId);
       }
 
+      // A new Item takes a number the same write claims by bumping the
+      // Estate counter (several Items may share one bump, numbered in turn).
+      // Numbers never change afterwards. Titles are required.
+      function hasTitle() {
+        return request.resource.data.title is string &&
+          request.resource.data.title.trim().size() > 0;
+      }
       match /items/{itemId} {
         allow read: if isMember(estateId);
-        allow write: if isEstateAdmin(estateId);
+        allow create: if isEstateAdmin(estateId) && hasTitle() &&
+          request.resource.data.number is int &&
+          request.resource.data.number > get(estatePath(estateId)).data.get('itemCounter', 0) &&
+          request.resource.data.number <= getAfter(estatePath(estateId)).data.get('itemCounter', 0);
+        allow update: if isEstateAdmin(estateId) && hasTitle() &&
+          request.resource.data.number == resource.data.number;
+        allow delete: if isEstateAdmin(estateId);
       }
       match /categories/{entryId} {
         allow read: if isMember(estateId);
@@ -87,8 +105,12 @@ service cloud.firestore {
           request.resource.data.keys().hasOnly(['uid', 'itemId', 'email', 'displayName', 'createdAt']) &&
           request.resource.data.createdAt == request.time &&
           exists(/databases/$(database)/documents/estates/$(estateId)/items/$(request.resource.data.itemId));
-        allow delete: if isMember(estateId) && interestsOpen(estateId) &&
-          resource.data.uid == request.auth.uid;
+        allow delete: if (isMember(estateId) && interestsOpen(estateId) &&
+          resource.data.uid == request.auth.uid) ||
+          // Deleting an Item takes its Interests with it: in the same write,
+          // or afterwards for any left behind.
+          (isEstateAdmin(estateId) &&
+            !existsAfter(/databases/$(database)/documents/estates/$(estateId)/items/$(resource.data.itemId)));
       }
     }
 
