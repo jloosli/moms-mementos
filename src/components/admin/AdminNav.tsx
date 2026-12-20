@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { ADMIN_AREAS, adminAreaPath, type AdminArea } from "../../lib/adminAreas";
+import { ADMIN_AREAS, adminAreaPath, type AdminSummaries } from "../../lib/adminAreas";
 
 /**
  * Navigation between the Estate Admin areas.
@@ -9,11 +9,9 @@ import { ADMIN_AREAS, adminAreaPath, type AdminArea } from "../../lib/adminAreas
  * phone-only in the admin areas (e.g. a floating Add Item button) should use
  * the same breakpoint.
  */
-export type AdminSummaries = Partial<Record<AdminArea, string>>;
-
 interface NavProps {
   slug: string;
-  /** One-line live summary under each area's name in the sidebar. */
+  /** One-line live summary under each area's name; the sidebar shows them, the tab bar doesn't. */
   summaries?: AdminSummaries;
 }
 

@@ -5,7 +5,8 @@ import { AdminSidebar, AdminTabBar } from "../../components/admin/AdminNav";
 import { useCurrentEstate } from "../EstateLayout";
 import { useEstateInterests, useEstateItems, useEstateLists, useFamilyGroups } from "../../lib/estateHooks";
 import { groupInterestsByItem } from "../../lib/adminInterests";
-import { adminAreaPath, landingArea } from "../../lib/adminAreas";
+import { adminAreaPath, adminAreaSummaries, landingArea } from "../../lib/adminAreas";
+import { useMembersAndInvites } from "../../lib/memberHooks";
 import type { AdminData } from "./adminContext";
 
 /** /e/:slug/admin/* — Estate Admins only; others go back to the gallery. */
@@ -25,6 +26,15 @@ function AdminShell() {
   const groups = useFamilyGroups(estate.id);
   const allInterests = useMemo(() => interests ?? [], [interests]);
   const interestsByItem = useMemo(() => groupInterestsByItem(allInterests), [allInterests]);
+  const people = useMembersAndInvites(estate.id);
+  const membersKnown = !people.loading && !people.error;
+  const summaries = adminAreaSummaries({
+    items: itemsLoading ? null : items.length,
+    members: membersKnown ? people.members.length : null,
+    pendingInvites: people.invites.length,
+    interests: interests === null ? null : interests.length,
+    interestsOpen: estate.interestsOpen,
+  });
 
   const data: AdminData = {
     estate,
@@ -41,8 +51,7 @@ function AdminShell() {
     <div className="min-h-screen bg-gray-50 pb-20 md:pb-0">
       <Header estate={estate} />
       <div className="max-w-7xl mx-auto px-4 py-6 md:flex md:gap-6">
-        {/* Live summaries (spec #49 section 2) are passed here as `summaries`. */}
-        <AdminSidebar slug={estate.slug} />
+        <AdminSidebar slug={estate.slug} summaries={summaries} />
         <main className="flex-1 min-w-0">
           <Outlet context={data} />
         </main>
