@@ -18,6 +18,12 @@ service cloud.firestore {
     function estatePath(estateId) {
       return /databases/$(database)/documents/estates/$(estateId);
     }
+    // Estate settings as they would be after a write. welcomeNote is optional.
+    function validSettings(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        (!('welcomeNote' in data) || (data.welcomeNote is string && data.welcomeNote.size() <= 5000)) &&
+        data.interestsOpen is bool;
+    }
     function interestsOpen(estateId) {
       return get(/databases/$(database)/documents/estates/$(estateId)).data.interestsOpen == true;
     }
@@ -36,7 +42,8 @@ service cloud.firestore {
       allow update: if isEstateAdmin(estateId) &&
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['name', 'welcomeNote', 'interestsOpen', 'itemCounter']) &&
-        request.resource.data.get('itemCounter', 0) >= resource.data.get('itemCounter', 0);
+        request.resource.data.get('itemCounter', 0) >= resource.data.get('itemCounter', 0) &&
+        validSettings(request.resource.data);
 
       // Member records are never written from the client: joining, role
       // changes, removal and leaving go through Cloud Functions.

@@ -1,13 +1,14 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useMyEstates } from "../contexts/MyEstatesContext";
-import type { MyEstate } from "../lib/estates";
+import { withLiveEstate, type MyEstate } from "../lib/estates";
 
 const ALL_ESTATES = "__all__";
 
 export default function Header({ estate }: { estate?: MyEstate }) {
   const { user, logout } = useAuth();
-  const { estates } = useMyEstates();
+  const { estates: myEstates } = useMyEstates();
+  const estates = withLiveEstate(myEstates, estate);
   const navigate = useNavigate();
 
   return (
